@@ -1,0 +1,165 @@
+{
+  "mission_scope": "100% Indian Lunar Data \u2014 ISRO Chandrayaan-2 OHRC (0.25 m/px) + TMC-2 DEM (5 m/px)",
+  "num_strips_audited": 4,
+  "counts_by_target": {
+    "CY5_LUPEX_SDR": 4
+  },
+  "strips": [
+    {
+      "strip_id": "ch2_ohr_ncp_20211228T2209123959_d_img_d18",
+      "target_tag": "CY5_LUPEX_SDR",
+      "target_name": "Chandrayaan-5 / LUPEX Target Region (Shackleton-de Gerlache Ridge)",
+      "shape_px": [
+        79796,
+        12000
+      ],
+      "ground_footprint_km": [
+        22.34,
+        3.36
+      ],
+      "pixel_scale_m": 0.28,
+      "valid_pixel_fraction": 0.99636,
+      "slope_source": "isro_tmc2_dem+sfs_fill",
+      "tmc2_valid_fraction": 0.3872,
+      "radiometry": {
+        "dn_p05": 0.0039,
+        "dn_p50": 0.0078,
+        "dn_p95": 0.7569,
+        "ls_sunlit_albedo_p50": 1.0,
+        "deep_shadow_fraction": 0.8095
+      },
+      "solar_geometry": {
+        "incidence_deg": 90.043949,
+        "elevation_deg": 0.1,
+        "azimuth_cw_north_deg": 152.4004,
+        "sensor_sun_vector_xy": [
+          0.981723,
+          0.190314
+        ],
+        "shadow_length_per_m_height": 57.29
+      },
+      "topography": {
+        "slope_mean_deg": 6.62,
+        "slope_p95_deg": 28.04,
+        "impassable_slope_gt_limit_fraction": 0.144
+      }
+    },
+    {
+      "strip_id": "ch2_ohr_ncp_20220128T0018149733_d_img_d18",
+      "target_tag": "CY5_LUPEX_SDR",
+      "target_name": "Chandrayaan-5 / LUPEX Target Region (Shackleton-de Gerlache Ridge)",
+      "shape_px": [
+        93693,
+        12000
+      ],
+      "ground_footprint_km": [
+        24.36,
+        3.12
+      ],
+      "pixel_scale_m": 0.26,
+      "valid_pixel_fraction": 0.97163,
+      "slope_source": "isro_tmc2_dem+sfs_fill",
+      "tmc2_valid_fraction": 0.04,
+      "radiometry": {
+        "dn_p05": 0.0039,
+        "dn_p50": 0.0588,
+        "dn_p95": 0.7216,
+        "ls_sunlit_albedo_p50": 1.0,
+        "deep_shadow_fraction": 0.4853
+      },
+      "solar_geometry": {
+        "incidence_deg": 88.425473,
+        "elevation_deg": 1.5745,
+        "azimuth_cw_north_deg": 238.6539,
+        "sensor_sun_vector_xy": [
+          -0.655095,
+          0.755547
+        ],
+        "shadow_length_per_m_height": 36.38
+      },
+      "topography": {
+        "slope_mean_deg": 2.18,
+        "slope_p95_deg": 3.8,
+        "impassable_slope_gt_limit_fraction": 0.0034
+      }
+    },
+    {
+      "strip_id": "ch2_ohr_ncp_20220129T0150171705_d_img_d18",
+      "target_tag": "CY5_LUPEX_SDR",
+      "target_name": "Chandrayaan-5 / LUPEX Target Region (Shackleton-de Gerlache Ridge)",
+      "shape_px": [
+        101074,
+        12000
+      ],
+      "ground_footprint_km": [
+        25.27,
+        3.0
+      ],
+      "pixel_scale_m": 0.25,
+      "valid_pixel_fraction": 0.87228,
+      "slope_source": "isro_tmc2_dem+sfs_fill",
+      "tmc2_valid_fraction": 0.0452,
+      "radiometry": {
+        "dn_p05": 0.0039,
+        "dn_p50": 0.0078,
+        "dn_p95": 0.3843,
+        "ls_sunlit_albedo_p50": 0.9098,
+        "deep_shadow_fraction": 0.6599
+      },
+      "solar_geometry": {
+        "incidence_deg": 88.126732,
+        "elevation_deg": 1.8733,
+        "azimuth_cw_north_deg": 118.3765,
+        "sensor_sun_vector_xy": [
+          0.905604,
+          0.424124
+        ],
+        "shadow_length_per_m_height": 30.5751
+      },
+      "topography": {
+        "slope_mean_deg": 2.09,
+        "slope_p95_deg": 5.58,
+        "impassable_slope_gt_limit_fraction": 0.0054
+      }
+    },
+    {
+      "strip_id": "ch2_ohr_ncp_20230314T2248163763_d_img_d32",
+      "target_tag": "CY5_LUPEX_SDR",
+      "target_name": "Chandrayaan-5 / LUPEX Target Region (Shackleton-de Gerlache Ridge)",
+      "shape_px": [
+        101074,
+        12000
+      ],
+      "ground_footprint_km": [
+        24.26,
+        2.88
+      ],
+      "pixel_scale_m": 0.24,
+      "valid_pixel_fraction": 0.99191,
+      "slope_source": "isro_tmc2_dem+sfs_fill",
+      "tmc2_valid_fraction": 0.2375,
+      "radiometry": {
+        "dn_p05": 0.0039,
+        "dn_p50": 0.0196,
+        "dn_p95": 0.4392,
+        "ls_sunlit_albedo_p50": 1.0,
+        "deep_shadow_fraction": 0.6049
+      },
+      "solar_geometry": {
+        "incidence_deg": 88.369908,
+        "elevation_deg": 1.6301,
+        "azimuth_cw_north_deg": 102.3858,
+        "sensor_sun_vector_xy": [
+          0.992133,
+          0.125188
+        ],
+        "shadow_length_per_m_height": 35.1393
+      },
+      "topography": {
+        "slope_mean_deg": 4.39,
+        "slope_p95_deg": 18.31,
+        "impassable_slope_gt_limit_fraction": 0.0908
+      }
+    }
+  ]
+}

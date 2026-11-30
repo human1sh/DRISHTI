@@ -1,0 +1,183 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[top=1.0in,bottom=1.0in,left=1.05in,right=1.05in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[dvipsnames,svgnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,patterns}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{PrimaryNavy}{HTML}{1B2A4A}
+\definecolor{AccentTeal}{HTML}{0077B6}
+\definecolor{IsroSaffron}{HTML}{D96B27}
+\definecolor{AstroPurple}{HTML}{5B2C83}
+\definecolor{ToyGreen}{HTML}{1B6B4A}
+\definecolor{WarnAmber}{HTML}{B45309}
+\definecolor{SoftBg}{HTML}{F4F7FA}
+\definecolor{AstroBg}{HTML}{F7F2FC}
+\definecolor{ToyBg}{HTML}{EFF9F4}
+\definecolor{PitfallBg}{HTML}{FFF8EC}
+\definecolor{CheckBg}{HTML}{F0F4FF}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=PrimaryNavy,
+  urlcolor=AccentTeal,
+  pdftitle={DRISHTI from Zero: A Feynman-Style Field Guide to Lunar Orbital Imaging, Computer Vision, and Autonomous Rover Navigation},
+  pdfauthor={Himanshu Abhay Bhisikar}
+}
+
+\pagestyle{fancy}
+\setlength{\headheight}{14.5pt}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{PrimaryNavy}{\nouppercase{\leftmark}}}
+\fancyhead[R]{\small\textcolor{Gray}{DRISHTI from Zero (Feynman Edition)}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.0pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{PrimaryNavy}}
+  {\filleft\Large\textsc{Chapter \thechapter}}
+  {0.6ex}
+  {\titlerule[1.2pt]\vspace{1ex}\Huge}
+  [\vspace{1ex}\titlerule]
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{PrimaryNavy}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{AccentTeal}}{\thesubsection}{0.8em}{}
+
+\tcbset{
+  boxrule=0.8pt,
+  arc=4pt,
+  left=10pt,right=10pt,top=7pt,bottom=7pt,
+  fonttitle=\bfseries
+}
+
+\newtcolorbox{plainbox}[1][In Plain English]{
+  colback=SoftBg,
+  colframe=PrimaryNavy,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{astrobox}[1][Your Astronomy Twin]{
+  colback=AstroBg,
+  colframe=AstroPurple,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{toybox}[1][Work It Out By Hand (Tiny Toy Example)]{
+  colback=ToyBg,
+  colframe=ToyGreen,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{pitfallbox}[1][Watch Out! Real Mission Mistake]{
+  colback=PitfallBg,
+  colframe=WarnAmber,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{checkbox}[1][Test Yourself in 60 Seconds]{
+  colback=CheckBg,
+  colframe=AccentTeal,
+  coltitle=white,
+  title={#1}
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{SoftBg},
+  frame=single,
+  rulecolor=\color{PrimaryNavy!30},
+  breaklines=true,
+  keywordstyle=\color{PrimaryNavy}\bfseries,
+  commentstyle=\color{Gray}\itshape,
+  stringstyle=\color{AccentTeal}
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\linespread{1.12}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  {\large\textsc{\textcolor{IsroSaffron}{100\% Indian Lunar Data $\cdot$ Chandrayaan-2 OHRC $\cdot$ CY4 \& CY5/LUPEX Autonomy}}}\\[0.7cm]
+  \rule{\textwidth}{1.8pt}\\[0.5cm]
+  {\Huge\bfseries\textcolor{PrimaryNavy}{DRISHTI from Zero}}\\[0.35cm]
+  {\Large\bfseries\textcolor{PrimaryNavy}{A Feynman-Style, Rigorous Field Guide to Lunar Orbital Imaging,\\Photometry, Computer Vision, Autonomous Rover Planning,\\and Flight-Ready Edge AI}}\\[0.5cm]
+  \rule{\textwidth}{1.8pt}\\[1.0cm]
+
+  {\large
+  \textit{Every physical law, mathematical derivation, and software engineering pattern\\
+  needed to go from astrophysics imaging (\texttt{AUTO-GASP}, \texttt{create\_UVIT\_PSF},\\
+  \texttt{VISTAR}) to contributing to a real lunar space mission.}}\\[1.1cm]
+
+  \begin{tcolorbox}[colback=SoftBg,colframe=PrimaryNavy,width=0.92\textwidth]
+    \centering
+    \textbf{How Every Chapter Works:}\\
+    \smallskip
+    1. \textbf{The Mission Story} (what breaks on the Moon) $\longrightarrow$
+    2. \textbf{Your Astronomy Twin} $\longrightarrow$\\
+    3. \textbf{Work It Out By Hand} (tiny $3\times 3$ / $5\times 5$ numerical grids) $\longrightarrow$\\
+    4. \textbf{Rigorous Derivation \& Vector Diagram} $\longrightarrow$
+    5. \textbf{Real \texttt{5\_DRISHTI} Code} + \textbf{60-Second Self-Check}
+  \end{tcolorbox}
+
+  \vfill
+  {\Large\textbf{Himanshu Abhay Bhisikar}}\\[0.3cm]
+  {\normalsize Companion Study Book to \texttt{5\_DRISHTI} (ISRO BAH 2024 \#2 + \#3)}\\[0.4cm]
+  {\small\textcolor{Gray}{Feynman Mission Edition $\cdot$ Version 1.0}}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\input{chapters/ch00_roadmap_and_glossary}
+\input{chapters/ch01_ohrc_ccd_pds4}
+\input{chapters/ch02_lunar_cartography_georef}
+\input{chapters/ch03_lunar_photometry_solar}
+\input{chapters/ch04_sfs_frankot_chellappa}
+\input{chapters/ch05_classical_hazard_cv}
+\input{chapters/ch06_truth_and_spatial_splits}
+\input{chapters/ch07_deep_learning_unet}
+\input{chapters/ch08_imbalance_losses_calibration}
+\input{chapters/ch09_grading_spacecraft_cv}
+\input{chapters/ch10_safe_landing_zones}
+\input{chapters/ch11_traversability_terramechanics}
+\input{chapters/ch12_astar_smoothing}
+\input{chapters/ch13_onnx_flight_edge}
+\input{chapters/ch14_mission_software_career}
+
+\appendix
+\input{chapters/appA_symbol_translator}
+\input{chapters/appB_answer_key}
+\input{chapters/appC_mission_labs_and_interviews}
+\input{chapters/appD_codebase_walkthrough}
+
+\end{document}

@@ -1,0 +1,136 @@
+\chapter{Deep Learning for Space: Depthwise-Separable Convolutions \& Compact U-Nets}
+\label{ch:unet}
+
+A desktop ResNet-50 or Vision Transformer has $25$--$86$ million parameters and consumes $100$--$300\text{ W}$ on a GPU. A lunar rover like ISRO's Pragyan runs on a $\sim 50\text{ W}$ total solar budget (motors, heaters, radio, and flight computer combined!). To put AI on a spacecraft, we need a neural architecture that is \textbf{physically informed}, \textbf{spatial}, and \textbf{featherweight}.
+
+\texttt{DRISHTI}'s \texttt{CompactHazardUNet} achieves strong lunar hazard segmentation in just \textbf{64,707 parameters} ($\sim 185\text{ KB}$ in ONNX!). Let's build it from scratch.
+
+\section{2D Convolutions: Learned Local Physics Filters}
+
+A standard 2D convolution slides a small learnable $K\times K$ weight template $W$ (typically $3\times 3$) across an input feature map $X$ of $C_{\text{in}}$ channels to produce $C_{\text{out}}$ output channels:
+\begin{equation}
+  Y_{o}(r, c) = \sum_{k=1}^{C_{\text{in}}} \sum_{u=-1}^{1} \sum_{v=-1}^{1} W_{o,k,u,v}\, X_{k}(r+u, c+v) + b_o.
+\end{equation}
+How many multiply-accumulate (MAC) parameters does one standard $3\times 3$ conv layer with $C_{\text{in}} = 64$, $C_{\text{out}} = 64$ require?
+\[
+  N_{\text{std}} = K^2 \cdot C_{\text{in}} \cdot C_{\text{out}} = 9 \times 64 \times 64 = 36{,}864\text{ parameters}.
+\]
+
+\section{MobileNet's Trick: Depthwise-Separable Convolutions}
+
+Standard convolution tries to do two jobs at once: (1) find spatial shapes (edges, arcs, shadows), and (2) mix information across channels. \textbf{Depthwise-Separable Convolution} splits those two jobs into two tiny sequential steps:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Depthwise Conv ($3\times 3$, \texttt{groups=C\_in}):} Applies one independent $3\times 3$ spatial filter to each channel separately ($9 \cdot C_{\text{in}}$ params).
+  \item \textbf{Pointwise Conv ($1\times 1$):} Mixes information across channels at each pixel ($C_{\text{in}} \cdot C_{\text{out}}$ params).
+\end{enumerate}
+
+\begin{toybox}[Work It Out By Hand: Parameter Savings Factor]
+  For $C_{\text{in}} = 64, C_{\text{out}} = 64, K = 3$:
+  \[
+    N_{\text{dwsep}} = 9 \times 64 + 64 \times 64 = 576 + 4{,}096 = 4{,}672\text{ parameters.}
+  \]
+  Compare that to $36{,}864$ for standard conv:
+  \[
+    \frac{N_{\text{dwsep}}}{N_{\text{std}}} = \frac{1}{C_{\text{out}}} + \frac{1}{K^2} = \frac{1}{64} + \frac{1}{9} \approx 0.127 \implies \mathbf{7.9\times\text{ fewer parameters and FLOPs!}}
+  \]
+\end{toybox}
+
+\section{Why a U-Net? Multi-Scale Context + Pixel-Sharp Boundaries}
+
+Detecting a $0.5\text{ m}$ boulder requires razor-sharp $2\text{ px}$ spatial detail, while recognizing a $40\text{ m}$ crater bowl requires wide $160\text{ px}$ global context. A \textbf{U-Net} solves both simultaneously via an \textbf{Encoder--Decoder with Skip Connections}:
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.45cm,
+    enc/.style={rectangle, draw=PrimaryNavy, fill=SoftBg, rounded corners=3pt, thick, font=\scriptsize\bfseries, align=center},
+    dec/.style={rectangle, draw=ToyGreen, fill=ToyBg, rounded corners=3pt, thick, font=\scriptsize\bfseries, align=center},
+    bot/.style={rectangle, draw=AstroPurple, fill=AstroBg, rounded corners=3pt, thick, font=\scriptsize\bfseries, align=center},
+    arr/.style={-{Stealth[length=2mm]}, thick, PrimaryNavy},
+    skip/.style={-{Stealth[length=2mm]}, thick, dashed, IsroSaffron}
+  ]
+    % Encoder
+    \node[enc, minimum width=2.4cm, minimum height=0.75cm] (e1) {Enc1: $16\text{ ch}$\\$256\times 256$};
+    \node[enc, below=0.55cm of e1, xshift=0.7cm, minimum width=2.3cm, minimum height=0.75cm] (e2) {Enc2: $32\text{ ch}$\\$128\times 128$};
+    \node[enc, below=0.55cm of e2, xshift=0.7cm, minimum width=2.2cm, minimum height=0.75cm] (e3) {Enc3: $64\text{ ch}$\\$64\times 64$};
+    % Bottleneck
+    \node[bot, below=0.6cm of e3, xshift=1.8cm, minimum width=2.5cm, minimum height=0.75cm] (b) {Bottleneck: $128\text{ ch}$\\$32\times 32$};
+    % Decoder
+    \node[dec, above=0.6cm of b, xshift=1.8cm, minimum width=2.2cm, minimum height=0.75cm] (d3) {Dec3: $64\text{ ch}$\\$64\times 64$};
+    \node[dec, above=0.55cm of d3, xshift=0.7cm, minimum width=2.3cm, minimum height=0.75cm] (d2) {Dec2: $32\text{ ch}$\\$128\times 128$};
+    \node[dec, above=0.55cm of d2, xshift=0.7cm, minimum width=2.4cm, minimum height=0.75cm] (d1) {Dec1 $\to$ Head: $3\text{ ch}$\\$256\times 256$};
+
+    \draw[arr] (e1) -- node[left, font=\tiny] {MaxPool} (e2);
+    \draw[arr] (e2) -- node[left, font=\tiny] {MaxPool} (e3);
+    \draw[arr] (e3) -- node[left, font=\tiny] {MaxPool} (b);
+    \draw[arr] (b) -- node[right, font=\tiny] {Bilinear $\uparrow$} (d3);
+    \draw[arr] (d3) -- node[right, font=\tiny] {Bilinear $\uparrow$} (d2);
+    \draw[arr] (d2) -- node[right, font=\tiny] {Bilinear $\uparrow$} (d1);
+
+    \draw[skip] (e3) -- node[above, font=\tiny, IsroSaffron] {Skip concat} (d3);
+    \draw[skip] (e2) -- node[above, font=\tiny, IsroSaffron] {Skip concat} (d2);
+    \draw[skip] (e1) -- node[above, font=\tiny, IsroSaffron] {Skip concat} (d1);
+  \end{tikzpicture}
+  \caption{\texttt{CompactHazardUNet} (\texttt{base\_channels=16}, $64{,}707$ parameters): downsamples $8\times$ for global crater context, then fuses skip connections to restore crisp $0.25\text{ m/px}$ boulder boundaries.}
+\end{figure}
+
+\begin{plainbox}[In Plain English: Why Skip Connections Matter]
+  Downsampling $8\times$ lets the bottleneck ``see'' an entire $40\text{ m}$ crater at once, but blurs out the exact pixel coordinates of a $2$-pixel boulder. \textbf{Skip connections} wire the sharp, unblurred early feature maps straight across to the decoder, letting the network combine \emph{``what is this?''} (bottleneck) with \emph{``where is its exact edge?''} (encoder).
+\end{plainbox}
+
+\section{Physics-Informed Inputs: Solar-Frame Directional Gradients}
+
+Instead of feeding a bare 1-channel grayscale image $I(x,y)$ and forcing a tiny 64K-param network to guess which way the Sun is shining on every orbit, \texttt{build\_optical\_solar\_features()} in \texttt{src/models/hazard\_unet.py} constructs a 3-channel physics tensor purely from the optical image + PDS4 solar azimuth $\mathbf{u}_{\text{sun}} = (s_x, s_y)$:
+\begin{equation}
+  \mathbf{X}(x, y) = \begin{bmatrix}
+    I(x, y) \\
+    \operatorname{clip}\!\big(4(\partial_x I \cdot s_x + \partial_y I \cdot s_y),\; -1,\; 1\big) \\
+    \operatorname{clip}\!\big(4(-\partial_x I \cdot s_y + \partial_y I \cdot s_x),\; -1,\; 1\big)
+  \end{bmatrix}.
+\end{equation}
+Rotating spatial gradients into the Sun's coordinate frame makes crater/boulder polarity \textbf{invariant to solar azimuth across different Chandrayaan-2 orbits}!
+
+\begin{astrobox}[Your Astronomy Twin: Rotating Galaxy Frames to the Major Axis]
+  In \texttt{AUTO-GASP}, aligning a galaxy image to its position angle (PA) reduces a 2D arbitrary-angle fitting problem to canonical major/minor axes. Rotating OHRC gradients onto $(\mathbf{u}_{\text{sun}}, \mathbf{u}_{\perp})$ does the exact same symmetry reduction for lunar illumination!
+\end{astrobox}
+
+\section{Exact Parameter Budget \& Receptive Field of \texttt{CompactHazardUNet}}
+
+Every byte counts on a flight computer. Below is the exact layer-by-layer accounting of \texttt{CompactHazardUNet} (\texttt{base\_channels = 16}):
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Stage} & \textbf{Output Shape} & \textbf{Channels} & \textbf{Eff. Receptive Field} & \textbf{Params} \\
+\midrule
+Encoder 1 (Conv + DWSep) & $256 \times 256$ & $3 \to 16$ & $5\times 5$ px ($1.25\text{ m}$) & $928$ \\
+Encoder 2 (Pool + 2$\times$ DWSep) & $128 \times 128$ & $16 \to 32$ & $14\times 14$ px ($3.5\text{ m}$) & $2{,}272$ \\
+Encoder 3 (Pool + 2$\times$ DWSep) & $64 \times 64$ & $32 \to 64$ & $32\times 32$ px ($8.0\text{ m}$) & $7{,}616$ \\
+Bottleneck (Pool + 2$\times$ DWSep) & $32 \times 32$ & $64 \to 128$ & $68\times 68$ px ($17.0\text{ m}$) & $27{,}520$ \\
+Decoder 3 (Up + Skip + 2$\times$ DWSep) & $64 \times 64$ & $192 \to 64$ & Full multi-scale & $19{,}136$ \\
+Decoder 2 (Up + Skip + 2$\times$ DWSep) & $128 \times 128$ & $96 \to 32$ & Full multi-scale & $5{,}408$ \\
+Decoder 1 (Up + Skip + 2$\times$ DWSep) & $256 \times 256$ & $48 \to 16$ & Full multi-scale & $1{,}776$ \\
+Head ($1\times 1$ Conv) & $256 \times 256$ & $16 \to 3$ & Pixel-level logits & $51$ \\
+\midrule
+\textbf{Total} & $256 \times 256 \times 3$ & --- & $17\text{ m}$ context @ $0.25\text{ m/px}$ & \textbf{64,707} \\
+\bottomrule
+\end{tabular}
+\caption{Layer-by-layer parameter and receptive-field audit of \texttt{CompactHazardUNet}.}
+\end{table}
+
+\subsection{Why SiLU Activation and BatchNorm Beat Raw ReLU Here}
+
+Notice we use \textbf{SiLU} ($\text{SiLU}(x) = x \cdot \sigma(x)$, also called Swish) rather than ReLU ($\max(0, x)$):
+\begin{itemize}[leftmargin=1.5em]
+  \item ReLU kills all negative activations to exact zero, creating ``dead neurons'' in tiny 16-channel networks---especially dangerous when our solar-frame gradient channels carry symmetric negative/positive polarity ($\nabla I \cdot \mathbf{u}_{\text{sun}} \in [-1, +1]$)!
+  \item SiLU is smooth, non-monotonic, and preserves small negative gradient signals, letting a 64K-parameter network retain rich shadow-vs-rim polarity distinctions.
+\end{itemize}
+
+\begin{checkbox}[60-Second Self-Check]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item Why do we use bilinear upsampling (\texttt{F.interpolate}) instead of transposed convolutions (\texttt{ConvTranspose2d}) in the U-Net decoder?
+    \item Does adding $(\nabla I \cdot \mathbf{u}_{\text{sun}}, \nabla I \cdot \mathbf{u}_{\perp})$ violate our anti-leakage contract? Why or why not?
+  \end{enumerate}
+\end{checkbox}

@@ -1,0 +1,37 @@
+\chapter{Mission-Grade Software Engineering \& Your Path Into a Real Space Mission}
+\label{ch:career}
+
+Brilliant physics hidden inside a messy, undocumented Jupyter notebook never flies on a spacecraft. What separates a student prototype from software trusted by ISRO, NASA JPL, ESA, or private lunar robotics teams is \textbf{engineering discipline}.
+
+\section{The Five Pillars of Flight-Inspired Scientific Software}
+
+Look at how \texttt{5\_DRISHTI} is structured---the exact same pattern you built in \texttt{4\_VISTAR}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Single Source of Truth (\texttt{configs/default.yaml}):} Every physical constant ($15^\circ$ tip-over limit, $0.25\text{ m/px}$ scale, CY4/CY5 bounding boxes, random seed `42`) lives in one version-controlled YAML file---never hardcoded inside loops.
+  \item \textbf{Modular Separation of Concerns (\texttt{src/}):} Physics (\texttt{src/physics/}), data ingestion (\texttt{src/data/}), perception (\texttt{src/models/}), autonomy (\texttt{src/planning/}), evaluation (\texttt{src/eval/}), and deployment (\texttt{src/deploy/}) are decoupled modules with crisp contracts.
+  \item \textbf{Bounded-Memory Streaming (\texttt{np.memmap}):} Real planetary archives are terabytes. Streaming tile-by-tile directly from memory-mapped PDS4 rasters into downsampled planning grids keeps RAM constant whether you process one strip or the entire Moon.
+  \item \textbf{Automated Verification (\texttt{tests/} + GitHub Actions CI):} Every physical invariant---spherical solar azimuth, Frankot--Chellappa FFT recovery ($r > 0.99$), PRADAN CSV georeferencing, $24\text{ m}\times 24\text{ m}$ SLZ exclusion, A* detour safety, and PyTorch-to-ONNX numerical parity ($< 10^{-4}$)---is checked automatically on every commit.
+  \item \textbf{Honest Reporting:} Never hide limitations (such as monocular photoclinometry albedo ambiguity or x86 dynamic INT8 overhead). In aerospace, hiding a known failure mode costs missions; documenting it builds trust.
+\end{enumerate}
+
+\section{A Concrete Roadmap to Real Space Mission Involvement}
+
+You have already built the exact bridge aerospace teams look for: \textbf{Astrophysics Physics + Computer Vision + Autonomous Robotics + Production Python/C++ Edge AI}. Here is how to turn \texttt{5\_DRISHTI} into a genuine stepping stone onto a real mission team:
+
+\begin{plainbox}[Your 4-Step Action Plan Toward a Real Space Mission]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Run \texttt{5\_DRISHTI} on Real PRADAN CY4 \& CY5 OHRC Strips:} Log into \texttt{chmapbrowse.issdc.gov.in}, pull 2--3 real calibrated \texttt{ch2\_ohr\_ncp\_*.zip} strips over \textbf{Mons Mouton MM-4} and \textbf{Shackleton--de Gerlache Ridge}, run \texttt{python3 main.py all}, and publish the real selenographic GeoJSON hazard maps and safe rover routes in your repo.
+    \item \textbf{Contribute to Open Planetary Flight Tools:} NASA's \textbf{Ames Stereo Pipeline (ASP)}, USGS \textbf{ISIS3}, and \textbf{PDAL/GDAL} planetary drivers are open source. Even 2--3 clean PRs fixing Chandrayaan-2 OHRC/TMC-2 PDS4 handling put your name directly in front of JPL, USGS, and ISRO planetary cartographers.
+    \item \textbf{Target Indian \& Global Space Autonomy Roles:}
+      \begin{itemize}[leftmargin=1.2em]
+        \item \textbf{ISRO Centers:} SAC (Ahmedabad --- OHRC/TMC-2 payloads \& landing-site selection), LEOS (Bengaluru --- optical sensors \& star/hazard trackers), URSC (Bengaluru --- Pragyan/CY4/CY5 rover autonomy), IIRS (Dehradun).
+        \item \textbf{Indian Space Startups:} Pixxel, Digantara, GalaxEye, Skyroot, Agnikul, Dhruva Space, KaleidEO, SatSure (all hire physics-grounded CV/GNC/edge-AI engineers!).
+        \item \textbf{Research Fellowships / PhDs:} IISc Aerospace, IIT Bombay/Madras/Indore Space Tech cells, PRL Ahmedabad (Planetary Sciences Division), and international planetary robotics labs (CMU RI, ETH ASL, DLR, JAXA LUPEX partners).
+      \end{itemize}
+    \item \textbf{Lead With Physics + End-to-End Proof:} Most ML applicants only show a Jupyter notebook on COCO or MNIST. You can walk into any interview showing a \textbf{100\% real-data, PDS4-to-ONNX-to-A* lunar rover stack} with mathematical proofs, unit tests, and honest failure-mode analysis.
+  \end{enumerate}
+\end{plainbox}
+
+\begin{quote}
+  \textit{Keep your curiosity fierce, your math honest, and your tests green. The Moon is only $384{,}400\text{ km}$ away---and every mission there is built one clean, verified line of physics and code at a time.}
+\end{quote}

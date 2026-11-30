@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Large raw & processed lunar rasters (reproducibly ingested via `python3 main.py ingest`)
+data/raw/
+data/processed/
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Trained weights & ONNX binaries
+outputs/models/*.pt
+outputs/models/*.onnx
+outputs/models/*.onnx.data
+
+# LaTeX build intermediates (keep clean source .tex + final PDFs)
+docs/**/*.aux
+docs/**/*.log
+docs/**/*.out
+docs/**/*.toc
+docs/**/*.lof
+docs/**/*.lot
+docs/**/*.fls
+docs/**/*.fdb_latexmk
+
+.DS_Store

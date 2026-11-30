@@ -1,0 +1,81 @@
+\chapter{Selenographic Geodesy, Polar Projections, and Tie-Point Georeferencing}
+\label{ch:geodesy}
+
+\section{The IAU:30100 Lunar Reference Sphere and Polar Meridian Convergence}
+
+Unlike Earth (an oblate spheroid with flattening $f \approx 1/298.257$), the Moon's slow rotation ($27.3\text{ days}$) yields a near-perfect sphere with IAU:30100 reference radius $R_{\text{Moon}} = 1737.4\text{ km}$. The Riemannian metric on the lunar sphere in selenographic latitude $\phi \in [-\frac{\pi}{2}, +\frac{\pi}{2}]$ and East longitude $\lambda \in [0, 2\pi)$ is:
+\begin{equation}
+  ds^2 = R_{\text{Moon}}^2 \bigl(d\phi^2 + \cos^2\phi\, d\lambda^2\bigr).
+  \label{eq:sphere_metric}
+\end{equation}
+Consequently, the zonal arc length per degree of longitude collapses toward the South Pole as $\cos\phi$:
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{ISRO Mission Site} & \textbf{Latitude $\phi$} & \textbf{$\cos\phi$} & \textbf{$1^\circ$ Lat (km)} & \textbf{$1^\circ$ Lon (km)} \\
+\midrule
+Lunar Equator & $0.000^\circ$ & $1.0000$ & $30.323$ & $30.323$ \\
+CY3 Statio Shiv Shakti & $-69.373^\circ$ & $0.3523$ & $30.323$ & $10.682$ \\
+CY4 Mons Mouton MM-4 & $-84.289^\circ$ & $0.0995$ & $30.323$ & $3.017$ \\
+CY5 / LUPEX SDR & $-89.450^\circ$ & $0.0096$ & $30.323$ & $0.291$ \\
+\bottomrule
+\end{tabular}
+\caption{Severe zonal metric compression across ISRO's South Polar mission progression.}
+\end{table}
+
+\section{South Polar Stereographic Projection and Conformality}
+
+To preserve local angles (crucial for solar azimuth vectors $\mathbf{u}_{\text{sun}}$ and circular crater morphology) across South Polar missions, planetary cartography projects the southern hemisphere from the North Pole onto the plane tangent to the South Pole ($\phi_0 = -\pi/2$).
+
+\begin{theorem}[Conformality and Scale Factor of South Polar Stereographic Projection]
+\label{thm:polar_stereo}
+Define the South Polar Stereographic map $\Phi: (\phi, \lambda) \mapsto (X, Y)$ with central meridian $\lambda_0$ by:
+\begin{equation}
+  \rho(\phi) = 2 R_{\text{Moon}} \tan\!\left(\frac{\pi}{4} + \frac{\phi}{2}\right), \qquad
+  X = \rho(\phi)\sin(\lambda - \lambda_0), \qquad
+  Y = \rho(\phi)\cos(\lambda - \lambda_0).
+  \label{eq:polar_stereo}
+\end{equation}
+Then $\Phi$ is \textbf{strictly conformal} (preserves all local angles), and its isotropic local scale factor $k(\phi)$ depends solely on latitude:
+\begin{equation}
+  dX^2 + dY^2 = k(\phi)^2\, R_{\text{Moon}}^2 \bigl(d\phi^2 + \cos^2\phi\, d\lambda^2\bigr), \qquad
+  k(\phi) = \sec^2\!\left(\frac{\pi}{4} + \frac{\phi}{2}\right) = \frac{2}{1 - \sin\phi}.
+  \label{eq:stereo_scale}
+\end{equation}
+\end{theorem}
+
+\begin{proof}[Proof Sketch (Full Proof in Appendix~\ref{app:proofs})]
+In polar map coordinates $(\rho, \Delta\lambda)$, $dX^2 + dY^2 = d\rho^2 + \rho^2 d\lambda^2$. Differentiating $\rho(\phi) = 2 R_{\text{Moon}} \tan(\frac{\pi}{4} + \frac{\phi}{2})$ yields $d\rho = R_{\text{Moon}} \sec^2(\frac{\pi}{4} + \frac{\phi}{2})\,d\phi$. Using the half-angle identity $\cos\phi = \sin(\frac{\pi}{2} + \phi) = 2\sin(\frac{\pi}{4}+\frac{\phi}{2})\cos(\frac{\pi}{4}+\frac{\phi}{2})$, we verify $\rho(\phi) / (R_{\text{Moon}}\cos\phi) = \sec^2(\frac{\pi}{4}+\frac{\phi}{2}) = k(\phi)$. Because the meridional and zonal scale factors are identical ($h = k$), the Jacobian is a local similarity transform, proving conformality.
+\end{proof}
+
+\begin{workedbox}[Worked DRISHTI Calculation: Scale Distortion at CY4 MM-4 and CY5/LUPEX]
+Evaluating~\eqref{eq:stereo_scale} at ISRO's upcoming landing regions:
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{CY4 Mons Mouton MM-4 ($\phi = -84.289^\circ$):} $k = \frac{2}{1 - \sin(-84.289^\circ)} = \frac{2}{1 + 0.99504} = \mathbf{1.00249}$ ($0.25\%$ scale distortion).
+  \item \textbf{CY5 / LUPEX SDR ($\phi = -89.450^\circ$):} $k = \frac{2}{1 + 0.99995} = \mathbf{1.00002}$ ($0.002\%$ distortion).
+\end{itemize}
+Thus planar Euclidean distances on a Polar Stereographic grid match true geodesic distances on the Moon to better than $2.5\text{ m}$ per kilometer at MM-4!
+\end{workedbox}
+
+\section{South Polar Stereographic Tensor-Grid Georeferencing \& Sun Jacobian ($J^{-1}$)}
+
+Raw calibrated OHRC strips reside in pushbroom sensor space $(r, c)$ rather than projected map space. ISRO PRADAN ships a gridded geometry table (\texttt{*\_g\_grd\_*.csv}, columns \texttt{Scan, Pixel, Latitude, Longitude}) providing spacecraft-ephemeris tie-points $\mathcal{P} = \{(r_j, c_j) \mapsto (\phi_j, \lambda_j)\}_{j=1}^M$.
+
+Interpolating $(\phi, \lambda)$ directly in geographic coordinates suffers singular branch cuts across the South Polar antimeridian ($0^\circ / 360^\circ$). Therefore, \texttt{OHRCGeoreferencer} (\texttt{src/data/georef.py}) transforms all PRADAN tie-points via \texttt{latlon\_to\_south\_polar\_stereo()} into smooth planar $(X, Y)$ meters, evaluates $O(1)$ separable tensor-product interpolation (\texttt{scipy.interpolate.RegularGridInterpolator}) over the uniform $(Scan, Pixel)$ lattice (falling back to Delaunay \texttt{LinearNDInterpolator} for unstructured tie-points), and inverse-projects $(X, Y) \mapsto (\phi, \lambda)$.
+
+Furthermore, because spacecraft orbit headings near $-89.5^\circ\text{ S}$ rotate relative to true lunar North, \texttt{compute\_sensor\_sun\_vectors()} (\texttt{src/data/ingest.py}) evaluates the local pushbroom Jacobian from \texttt{g\_grd}:
+\begin{equation}
+  J = \begin{pmatrix} \partial X / \partial c & \partial X / \partial r \\ \partial Y / \partial c & \partial Y / \partial r \end{pmatrix}, \qquad
+  \mathbf{u}_{\text{sun}}^{\text{sensor}} = \frac{J^{-1}\,\mathbf{u}_{\text{sun}}^{\text{SPS}}}{\|J^{-1}\,\mathbf{u}_{\text{sun}}^{\text{SPS}}\|_2}.
+\end{equation}
+On real CY2 PRADAN orbits (e.g., $2021\text{-}12\text{-}28$ vs.\ $2025\text{-}10\text{-}10$, nearly identical compass azimuths $152.4^\circ$ vs.\ $149.8^\circ$), $J^{-1}$ resolves exact ascending/descending sign reversals into opposite sensor vectors $(+0.982, +0.190)$ and $(-0.963, -0.269)$. Analogously, \texttt{SensorCoRegisteredDEM} co-registers multiple $10\text{ m/px}$ South Polar TMC-2 Derived DTMs directly onto $(Scan, Pixel)$ windows ($38.7\%$--$47.1\%$ stereo coverage across our 4 strips), filling PSR stereo voids via Frankot--Chellappa SfS.
+
+\begin{pitfallbox}[Discovery \& Pitfall: Polar Longitude Wrap-Around and GeoJSON RFC 7946]
+  Two classic geodesy bugs are explicitly guarded in \texttt{5\_DRISHTI}:
+  \begin{enumerate}[leftmargin=1.4em]
+    \item \textbf{Antimeridian Wrap-Around:} In \texttt{classify\_mission\_target()}, longitude differences are wrapped via $\Delta\lambda_{\text{wrap}} = |((\lambda_1 - \lambda_2 + 180^\circ) \bmod 360^\circ) - 180^\circ|$ and scaled by $\cos\phi$ so strips near $359^\circ$ and $1^\circ$ near the pole are correctly recognized as adjacent.
+    \item \textbf{GeoJSON Axis Order:} \texttt{export\_mission\_geojson()} strictly emits \texttt{[lon, lat]} pairs under IAU:30100 CRS, preventing axis-inversion failures in QGIS and JMARS.
+  \end{enumerate}
+\end{pitfallbox}

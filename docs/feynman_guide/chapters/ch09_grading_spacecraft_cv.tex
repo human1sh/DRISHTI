@@ -1,0 +1,78 @@
+\chapter{Grading Spacecraft Perception: F1, IoU, Low-Sun Shadow FAR, \& ECE}
+\label{ch:metrics}
+
+How do you prove to an ISRO mission review board that your hazard detector is safe enough to feed an autonomous rover? Reporting a single ``pixel accuracy'' number is an instant red flag. In \texttt{src/eval/metrics.py}, \texttt{DRISHTI} grades perception across \textbf{three orthogonal axes}: overlap quality, South Pole adversarial robustness, and probabilistic calibration.
+
+\section{Precision, Recall, F1, and Intersection-over-Union (IoU)}
+
+For each hazard class $c$, compare predicted binary pixels $P$ against ground truth $G$ to count True Positives ($\text{TP}$), False Positives ($\text{FP}$), and False Negatives ($\text{FN}$):
+\begin{align}
+  \text{Precision} &= \frac{\text{TP}}{\text{TP} + \text{FP}}, &
+  \text{Recall} &= \frac{\text{TP}}{\text{TP} + \text{FN}}, \\
+  \text{F1} &= \frac{2\,\text{TP}}{2\,\text{TP} + \text{FP} + \text{FN}}, &
+  \text{IoU} &= \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}.
+\end{align}
+Notice that $\text{IoU} = \frac{\text{F1}}{2 - \text{F1}}$: IoU is always stricter than F1! For example, $\text{F1} = 0.60$ corresponds to $\text{IoU} = 0.429$.
+
+\begin{astrobox}[Your Astronomy Twin: Completeness \& Purity in Source Catalogs]
+  In astrophysics (\texttt{AUTO-GASP} / SDSS), \textbf{Recall} is called \emph{Completeness} (what fraction of real galaxies did you find?) and \textbf{Precision} is called \emph{Purity} (what fraction of your detections are real galaxies and not cosmic rays?). A rover needs high completeness (never miss a fatal boulder!) without destroying purity (otherwise the planner thinks the entire Moon is impassable!).
+\end{astrobox}
+
+\section{South Pole Adversarial Metric: Low-Sun Shadow False-Alarm Rate (FAR)}
+
+Global Precision hides the single deadliest failure mode at Chandrayaan-4 (MM-4) and Chandrayaan-5 (LUPEX): \textbf{grazing shadow edges masquerading as craters and boulders}.
+
+We define the \textbf{Low-Sun Shadow Zone} $S_{\text{buf}}$ by dilating the true deep-shadow mask by $5\text{ px}$ to capture the harsh penumbra boundary, then measure the obstacle False-Alarm Rate strictly inside $S_{\text{buf}}$:
+\begin{equation}
+  \text{FAR}_{\text{shadow}}(c) = \frac{\big|\{x \in S_{\text{buf}} : y_c(x) = 0 \;\land\; \hat{y}_c(x) = 1\}\big|}{\big|\{x \in S_{\text{buf}} : y_c(x) = 0\}\big|}, \qquad c \in \{\text{crater}, \text{boulder}\}.
+\end{equation}
+On held-out real pre-April 2024 \texttt{CY5\_LUPEX\_SDR} spatial test blocks (trained honestly against physical \texttt{TMC-2 + SfS + DoG} multi-cue pseudo-labels rather than hand-drawn polygons), \texttt{src/eval/metrics.py} separates \textbf{2-Class Physical Obstacle Macro (\texttt{crater + boulder})} from \texttt{deep\_shadow} (which scores trivially $1.000$ via raw noise-floor thresholding): for topographic craters (\texttt{TMC-2 + SfS} truth), the lightweight $64{,}707$-param optical estimator boosts \textbf{Crater F1 by $+31.2\%$ relative} ($0.1925 \to 0.2526$), raises Crater Recall $\mathbf{1.9\times}$ ($0.1176 \to 0.2238$), achieves tight \textbf{Macro ECE $= 0.03529$} ($3.5\%$, better calibrated than the baseline's $0.03972$), and holds boulder shadow FAR at $\mathbf{0.00038}$. Furthermore, \texttt{src/physics/sfd.py} fits planetary Size-Frequency power laws $N(>D)\propto D^{-\alpha}$ over physical meters ($6{,}634$ boulders across $1.4492\text{ km}^2$ yield canonical lunar fragmentation slope $\mathbf{\alpha = 2.930, R^2 = 0.9683}$; $506$ craters yield $\alpha = 1.044, R^2 = 0.9904$).
+
+\section{Probabilistic Calibration: Expected Calibration Error (ECE) \& Brier Score}
+
+Stage 2's A* rover planner does \emph{not} just consume binary 0/1 masks---it integrates continuous predicted probabilities $p_{\text{hazard}} \in [0, 1]$ directly into the traversability cost map! If a neural network is \textbf{overconfident} (predicting $p = 0.95$ when the true obstacle frequency is only $0.40$), A* will make panicked, energy-wasting detours.
+
+To audit probability trustworthiness, \texttt{compute\_calibration\_metrics()} computes:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Brier Score} (proper scoring rule measuring mean squared probability error):
+  \begin{equation}
+    \text{Brier} = \frac{1}{N} \sum_{i=1}^{N} (p_i - y_i)^2 \in [0, 1] \qquad (\text{lower is better}).
+  \end{equation}
+  \item \textbf{Expected Calibration Error (ECE):} Partition predictions into $M = 10$ confidence bins $B_m = [\frac{m-1}{10}, \frac{m}{10}]$ and measure the weighted gap between mean predicted confidence $\text{conf}(B_m)$ and empirical accuracy $\text{acc}(B_m)$:
+  \begin{equation}
+    \text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \Big|\,\text{acc}(B_m) - \text{conf}(B_m)\,\Big|.
+  \end{equation}
+\end{enumerate}
+
+\begin{toybox}[Work It Out By Hand: Computing ECE on 10 Pixels]
+  Suppose 6 pixels fall in bin $[0.0, 0.2)$ with mean confidence $0.10$ and 0 true hazards ($\text{acc} = 0.00$), and 4 pixels fall in bin $[0.8, 1.0]$ with mean confidence $0.90$ and 3 true hazards ($\text{acc} = 0.75$):
+  \[
+    \text{ECE} = \frac{6}{10}|0.00 - 0.10| + \frac{4}{10}|0.75 - 0.90| = 0.06 + 0.06 = 0.12.
+  \]
+  An ECE of $0.00$ means perfect calibration: every predicted $p$ equals true physical risk!
+\end{toybox}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[scale=0.85]
+    \draw[->, thick, PrimaryNavy] (0,0) -- (5.5,0) node[right, font=\footnotesize\bfseries] {Predicted Confidence $p$};
+    \draw[->, thick, PrimaryNavy] (0,0) -- (0,5.2) node[above, font=\footnotesize\bfseries] {Empirical Hazard Freq.};
+    \draw[dashed, thick, ToyGreen] (0,0) -- (5,5) node[right, font=\footnotesize\bfseries] {Perfect Calibration};
+    % Overconfident curve
+    \draw[very thick, WarnAmber] (0,0) .. controls (2.0,0.9) and (3.6,2.3) .. (5,4.1) node[right, font=\footnotesize\bfseries] {Uncalibrated (\texttt{pos\_weight})};
+    % Well calibrated curve
+    \draw[very thick, AccentTeal] (0,0) .. controls (1.5,1.3) and (3.2,3.1) .. (5,4.85) node[above left, font=\footnotesize\bfseries] {Val-Calibrated};
+    \foreach \x/\lbl in {1/0.2, 2/0.4, 3/0.6, 4/0.8, 5/1.0}{
+      \draw (\x,0) -- (\x,-0.12) node[below, font=\scriptsize] {\lbl};
+      \draw (0,\x) -- (-0.12,\x) node[left, font=\scriptsize] {\lbl};
+    }
+  \end{tikzpicture}
+  \caption{Reliability diagram: a perfectly calibrated detector tracks the $45^\circ$ diagonal; weighted-BCE models bend below the diagonal (overconfident) until calibrated on the validation split.}
+\end{figure}
+
+\begin{checkbox}[60-Second Self-Check]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item If a detector has $\text{TP} = 60, \text{FP} = 20, \text{FN} = 20$, compute its F1 and IoU by hand.
+    \item Why does probabilistic calibration (ECE / Brier) matter specifically for Stage 2 risk-aware A* path planning?
+  \end{enumerate}
+\end{checkbox}

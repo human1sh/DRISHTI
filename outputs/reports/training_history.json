@@ -1,0 +1,123 @@
+{
+  "model_path": "/home/maverick/Self Study/AI+ML+DS+DL+NN/2_Projects/5_DRISHTI/outputs/models/drishti_hazard_unet_best.pt",
+  "num_params": 64707,
+  "epochs": 22,
+  "best_val_loss": 0.45995,
+  "pos_weights": [
+    8.0,
+    8.0,
+    1.552
+  ],
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.7467,
+      "val_loss": 0.80158
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.64054,
+      "val_loss": 0.61131
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.59023,
+      "val_loss": 0.62772
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.53772,
+      "val_loss": 0.54065
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.51353,
+      "val_loss": 0.53613
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.49968,
+      "val_loss": 0.52148
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4813,
+      "val_loss": 0.52846
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.46866,
+      "val_loss": 0.51194
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.45152,
+      "val_loss": 0.50603
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.42647,
+      "val_loss": 0.48065
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.39857,
+      "val_loss": 0.47844
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.39318,
+      "val_loss": 0.45995
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.37933,
+      "val_loss": 0.48097
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.36907,
+      "val_loss": 0.47354
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.3724,
+      "val_loss": 0.46656
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.36366,
+      "val_loss": 0.47561
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.34805,
+      "val_loss": 0.46863
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.34164,
+      "val_loss": 0.47778
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.34738,
+      "val_loss": 0.47682
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.33509,
+      "val_loss": 0.47669
+    },
+    {
+      "epoch": 21,
+      "train_loss": 0.35262,
+      "val_loss": 0.46923
+    },
+    {
+      "epoch": 22,
+      "train_loss": 0.33603,
+      "val_loss": 0.47363
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+\chapter{Preface: Formal Architecture and Mathematical Scope of DRISHTI}
+\label{ch:preface}
+
+\section{Why a First-Principles Monograph for Lunar Autonomy? (IIT Indore Tenure $\le 2024$)}
+
+Developed during the author's research tenure at \textbf{IIT Indore (up to 2024)} and motivated by \textbf{ISRO Bharatiya Antariksh Hackathon 2024}, \texttt{5\_DRISHTI} approaches lunar autonomy from astrophysics and numerical physics rather than black-box RGB vision. Standard computer-vision pipelines often treat planetary imagery as an off-the-shelf RGB dataset: resize a PNG to $512\times 512$, apply ImageNet normalization, fine-tune a heavy backbone, and report pixel accuracy on a random split. On the Moon---specifically across the South Polar highlands targeted by \textbf{ISRO's Chandrayaan-3 (Statio Shiv Shakti)}, \textbf{Chandrayaan-4 (Mons Mouton MM-4)}, and \textbf{Chandrayaan-5 / LUPEX (Shackleton--de Gerlache Ridge)}---every single one of those shortcuts fails physically and operationally:
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Sensor Physics:} ISRO's Chandrayaan-2 Orbiter High Resolution Camera (\textbf{OHRC}) is a $0.25\text{ m/px}$ Time-Delay-Integration (TDI) pushbroom line-scanner delivering $>1\text{ GB}$ headerless PDS4 binary strips (\texttt{.img} + \texttt{.xml} + gridded geometry \texttt{.csv}), not small RGB frames.
+  \item \textbf{Radiative Transfer:} Airless, porous lunar regolith scatters light according to the \textbf{Lommel--Seeliger / Hapke} bidirectional reflectance law, not isotropic Lambertian reflection. Under grazing South Pole solar incidence ($i \in [73^\circ, 90.2^\circ]$), cast shadows stretch $\tan(i)$ up to tens of meters per meter of relief.
+  \item \textbf{Topographic Coupling \& Planetary Scaling:} Crater rims, micro-slopes, and boulders are 3D geometric hazards following size-frequency power laws ($N(>D)\propto D^{-\alpha}$). The embedded $64{,}707$-param estimator is trained honestly as an optical approximation of multi-cue physical reference masks (\texttt{TMC-2 DEM + sunlit-$I_0$ SfS + DoG}), with 2-class obstacle metrics (\texttt{crater + boulder}) audited separately from trivial shadows.
+  \item \textbf{Autonomy \& Flight Constraints:} Perception probabilities directly drive minimax $24\text{ m}\times 24\text{ m}$ Safe Landing Zone (SLZ) selection, $>15^\circ$ rover tip-over hard masks, connected-basin Bekker A* search, and a self-contained single-file $425.4\text{ KB}$ ONNX Runtime FP32 binary ($32.22\text{ ms}$, $31.04\text{ FPS}$).
+\end{enumerate}
+
+This monograph develops the complete mathematical, physical, and algorithmic foundation of \texttt{5\_DRISHTI} from first principles, pairing every theorem and derivation directly with its exact implementation and automated \texttt{pytest} verification in the repository.
+
+\section{End-to-End Formal Operator Formulation}
+
+Mathematically, \texttt{5\_DRISHTI} is a composition of six deterministic and learned operators mapping an archival ISRO PRADAN PDS4 strip $\mathcal{D} = (I_{\text{raw}}, \mathcal{M}_{\text{XML}}, \mathcal{G}_{\text{CSV}}, Z_{\text{TMC2}})$ to a certified selenographic landing-site and rover-traverse plan:
+\begin{equation}
+  \mathcal{D}
+  \xrightarrow{\;\mathcal{O}_{\text{ingest}}\;}
+  \bigl(I,\, \bm{\Omega}_{\text{sun}},\, \mathcal{T}_{\text{geo}}\bigr)
+  \xrightarrow{\;\mathcal{O}_{\text{sfs/dem}}\;}
+  \theta
+  \xrightarrow{\;\mathcal{F}_\phi\;}
+  \mathbf{P} \in [0,1]^{3\times H\times W}
+  \xrightarrow{\;\mathcal{O}_{\text{trav}}\;}
+  C \in \mathbb{R}_{\ge 0}^{G_H \times G_W} \cup \{\infty\}
+  \xrightarrow{\;\mathcal{O}_{\text{SLZ}},\,\mathcal{O}_{\text{A*}}\;}
+  \bigl(\mathcal{S}_{\text{pad}},\, \Gamma^*\bigr),
+  \label{eq:drishti_pipeline}
+\end{equation}
+where:
+\begin{itemize}[leftmargin=1.4em]
+  \item $\mathcal{O}_{\text{ingest}}$ opens full OHRC strips via zero-copy \texttt{np.memmap}, parses PDS4 solar ephemeris $\bm{\Omega}_{\text{sun}} = (i, e, \psi, \mathbf{u}_{\text{sun}}, \mathbf{u}_{\text{sh}})$, and constructs the Delaunay selenographic map $\mathcal{T}_{\text{geo}}: (r,c) \mapsto (\phi, \lambda)$.
+  \item $\mathcal{O}_{\text{sfs/dem}}$ computes terrain slope $\theta(x,y)$ either from a co-registered ISRO TMC-2 DEM ($5\text{ m/px}$) or via variational Frankot--Chellappa 2D FFT Shape-from-Shading from monocular OHRC radiometry.
+  \item $\mathcal{F}_\phi$ is the $64{,}707$-parameter depthwise-separable \texttt{CompactHazardUNet} operating strictly on 3 optical solar-frame channels $(I, \nabla I\cdot\mathbf{u}_{\text{sun}}, \nabla I\cdot\mathbf{u}_\perp)$ to output calibrated pixel probabilities $\mathbf{P} = (p_{\text{crater}}, p_{\text{boulder}}, p_{\text{shadow}})$.
+  \item $\mathcal{O}_{\text{trav}}$ streams tile-by-tile inference into a $16\times$ conservatively max-pooled $4.0\text{ m/cell}$ traversability cost map $C$ with hard tip-over wall $\theta > 15^\circ$.
+  \item $\mathcal{O}_{\text{SLZ}}$ scores every $24\text{ m}\times 24\text{ m}$ touchdown window via minimax slope/hazard/shadow gates, and $\mathcal{O}_{\text{A*}}$ computes the provably optimal heading-penalized, collision-smoothed minimum-risk rover traverse $\Gamma^*$ with Bekker mechanical energy $E_{\text{Wh}}$.
+\end{itemize}
+
+\section{Master Notation Table}
+
+\begin{longtable}{>{\bfseries}p{2.9cm} p{8.4cm} p{3.1cm}}
+\toprule
+Symbol & Physical / Mathematical Meaning & Units / Domain \\
+\midrule
+\endhead
+$R_{\text{Moon}},\, g_{\text{Moon}}$ & Mean lunar radius ($1737.4\text{ km}$) and surface gravity ($1.625\text{ m/s}^2$) & $\text{km},\; \text{m/s}^2$ \\
+$(\phi, \lambda)$ & Selenographic latitude and East longitude (IAU:30100) & $\text{deg}$ \\
+$i, e, g, \psi$ & Solar incidence, emission, phase, and compass azimuth angles & $\text{deg}$ \\
+$\mu_0, \mu$ & Cosines $\cos i$ and $\cos e$ & $(0, 1]$ \\
+$\mathbf{u}_{\text{sun}}, \mathbf{u}_{\text{sh}}$ & Image-plane unit vectors toward Sun and along cast shadow & $\mathbb{S}^1 \subset \mathbb{R}^2$ \\
+$R_{\text{LS}}(i, e)$ & Lommel--Seeliger disk function $\mu_0 / (\mu_0 + \mu)$ & $(0, 1)$ \\
+$z(x,y),\, (p, q)$ & Relative lunar elevation and dimensionless slopes $(\partial_x z, \partial_y z)$ & $\text{m},\; \text{m/m}$ \\
+$\theta(x,y)$ & Local terrain slope $\arctan\sqrt{p^2 + q^2}$ & $\text{deg}$ \\
+$\text{TPI}_R$ & Topographic Position Index $z - G_{\sigma_R} * z$ & $\text{m}$ \\
+$\mathbf{P} = (p_0, p_1, p_2)$ & Predicted hazard probabilities $(\text{crater}, \text{boulder}, \text{deep\_shadow})$ & $[0,1]^3$ \\
+$C(r, c)$ & Traversability risk cost map ($C = \infty$ where impassable) & $[0,1] \cup \{\infty\}$ \\
+$\lambda_{\text{risk}},\, \tau_{\text{turn}}$ & A* hazard risk multiplier ($6.0$) and turn penalty ($0.35\text{ m}$) & $\text{dimless},\; \text{m}$ \\
+$\mu_{\text{rr}},\, \eta_{\text{drive}}$ & Lunar regolith rolling resistance ($0.15$) and drivetrain efficiency ($0.65$) & $\text{dimless}$ \\
+\bottomrule
+\end{longtable}
+
+\begin{astrobox}[Lineage Across Astrophysics, Earth Observation, and Planetary Autonomy]
+  Every mathematical primitive in \texttt{5\_DRISHTI} shares a direct isomorphism with your prior astrophysics and EO repositories: TDI pushbroom photon statistics generalize ASTROSAT UVIT counting (\texttt{create\_UVIT\_PSF}); Delaunay selenographic georeferencing parallels FITS WCS/SIP astrometry (\texttt{AUTO-GASP}); Lommel--Seeliger radiative transfer is Chandrasekhar single scattering; Frankot--Chellappa FFT integration is a 2D Helmholtz curl-free projection; and macro-block anti-leakage + guarded ONNX deployment extends the engineering standard of \texttt{VISTAR} and \texttt{KINETIC}.
+\end{astrobox}

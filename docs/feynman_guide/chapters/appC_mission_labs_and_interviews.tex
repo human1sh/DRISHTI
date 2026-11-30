@@ -1,0 +1,90 @@
+\chapter{Hands-On Space-Mission Labs \& Aerospace Technical Interview Drill}
+\label{app:labs}
+
+Reading equations builds intuition; executing real experiments on real spacecraft data turns intuition into engineering mastery. Use these five labs with your \texttt{5\_DRISHTI} repository once you download real Chandrayaan-2 OHRC strips from ISRO PRADAN (\texttt{chmapbrowse.issdc.gov.in}), followed by fifteen rigorous technical interview questions modeled on real ISRO SAC/URSC, JPL, and space-autonomy engineering interviews.
+
+\section{Five Hands-On Mission Engineering Labs}
+
+\subsection{Lab 1: Raw PDS4 Binary Forensics on a Real CY4 Mons Mouton Strip}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Download one \texttt{ch2\_ohr\_ncp\_*.zip} strip over Mons Mouton MM-4 (\texttt{Lat [-85.5, -83.0], Lon [30.0, 36.0]}) into \texttt{data/raw/ohrc/}.
+  \item Run \texttt{python3 main.py ingest \&\& python3 main.py audit}.
+  \item Verify by hand: multiply \texttt{lines} $\times$ \texttt{samples} from the PDS4 XML and check that it matches the exact byte size of the \texttt{.img} file on disk!
+  \item Compute the strip's cast-shadow multiplier $\tan(i)$ from \texttt{solar\_incidence\_deg} and measure one real boulder shadow in pixels to estimate the boulder's physical height $h = (L_{\text{px}} \times 0.25) / \tan(i)$.
+\end{enumerate}
+
+\subsection{Lab 2: Frankot--Chellappa SfS vs. ISRO TMC-2 DEM Residual Audit}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Download an overlapping TMC-2 DEM (\texttt{ch2\_tmc\_ndn\_*\_d\_dtm\_*.zip}) into \texttt{data/raw/tmc2/}.
+  \item Run \texttt{reconstruct\_sfs\_dem\_and\_slope()} on a $512\times 512$ sunlit crater patch and compare its slope map against the TMC-2 DEM slope map.
+  \item Compute the RMSE in degrees and visually inspect where SfS outperforms TMC-2 (sharp $<5\text{ m}$ crater rims) vs. where TMC-2 outperforms SfS (inside pitch-black cast shadows and bright ejecta rays).
+\end{enumerate}
+
+\subsection{Lab 3: Grazing-Shadow False-Alarm Ablation (CY4 vs. CY5/LUPEX)}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Train \texttt{CompactHazardUNet} with and without the two solar-frame gradient channels $(\nabla I \cdot \mathbf{u}_{\text{sun}}, \nabla I \cdot \mathbf{u}_{\perp})$.
+  \item Compare Crater F1, Boulder F1, and \texttt{mean\_obstacle\_far\_in\_shadow\_zone} on held-out spatial test blocks.
+  \item Verify how val-set threshold calibration (\texttt{calibrate\_class\_thresholds}) shifts precision/recall and reduces ECE.
+\end{enumerate}
+
+\subsection{Lab 4: Lander $24\text{ m}\times 24\text{ m}$ SLZ \& LUPEX $350\text{ kg}$ Energy Sensitivity}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Run \texttt{python3 main.py plan} to generate selenographic GeoJSON landing pads and A* routes.
+  \item Re-run \texttt{summarize\_route\_metrics()} with Pragyan mass ($26\text{ kg}$) vs. Chandrayaan-5 / LUPEX mass ($350\text{ kg}$) and compare mechanical energy consumption in Watt-hours across Shortest-Path vs. Safe-Path.
+  \item Open the exported \texttt{outputs/reports/geojson/*\_mission.geojson} in QGIS over the OHRC strip to visually verify every waypoint!
+\end{enumerate}
+
+\subsection{Lab 5: Edge Latency \& Quantization Drift Stress Test}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Run \texttt{python3 main.py onnx} and inspect \texttt{outputs/reports/onnx\_benchmark.json}.
+  \item Vary \texttt{base\_channels} in \texttt{configs/default.yaml} across $\{8, 16, 24\}$ and plot the Pareto frontier of \textbf{Macro F1 vs. ONNX FP32 Latency (ms) vs. SRAM Footprint (KB)}.
+\end{enumerate}
+
+\section{Fifteen Space-Autonomy Technical Interview Questions (With Answers)}
+
+\begin{description}[leftmargin=1.2em, style=nextline]
+  \item[Q1. Why do polar lunar missions use Polar Stereographic projection instead of equirectangular lat/lon?]
+    At $-84^\circ$ to $-89.5^\circ\text{ S}$, meridians converge as $\cos\phi \to 0$, distorting longitudinal scale by $10\times$--$100\times$ in equirectangular grids. Polar Stereographic is conformal (preserves local angles like solar azimuth and circular crater shapes) with $<0.3\%$ scale distortion across the polar cap.
+
+  \item[Q2. How does a pushbroom TDI camera like OHRC avoid motion blur at $1.63\text{ km/s}$?]
+    It shifts accumulated charge packets from row to row down the CCD at the exact synchronized ground-track line rate ($t_{\text{line}} \approx 153\,\mu\text{s}$), multiplying signal by $M_{\text{TDI}}$ while incurring CCD read noise only once.
+
+  \item[Q3. Why is the Moon poorly modeled by Lambert's cosine law?]
+    Porous, angular lunar regolith exhibits strong backscattering and grain self-shadowing; single-scattering radiative transfer gives the Lommel--Seeliger disk function $\frac{\cos i}{\cos i + \cos e}$, explaining why the Full Moon lacks limb darkening.
+
+  \item[Q4. What physical constraint does Frankot--Chellappa FFT integration enforce?]
+    Surface integrability ($\partial_y p = \partial_x q$, zero curl), solving Poisson's equation $\nabla^2 z = \nabla\cdot(p,q)$ in Fourier space to project noisy photometric slopes onto the nearest valid 3D surface.
+
+  \item[Q5. How do you distinguish a concave crater from a convex boulder in a single panchromatic image?]
+    Using illumination polarity along the cast-shadow vector $\mathbf{u}_{\text{sh}}$: craters transition \emph{Dark $\to$ Bright} along $\mathbf{u}_{\text{sh}}$, whereas boulders transition \emph{Bright $\to$ Dark}.
+
+  \item[Q6. Why is random tile splitting invalid in planetary remote sensing?]
+    Spatial autocorrelation across craters, ridges, and ejecta blankets leaks identical terrain features between train and test. Contiguous zero-overlap spatial macro-block splits are mandatory.
+
+  \item[Q7. Why use Depthwise-Separable convolutions in a flight-targeted U-Net?]
+    Factoring $3\times 3$ spatial filtering and $1\times 1$ channel mixing cuts parameters and FLOPs by $\sim 7.9\times$, fitting \texttt{CompactHazardUNet} into $64.7\text{K}$ parameters ($185\text{ KB}$ ONNX).
+
+  \item[Q8. Why does \texttt{pos\_weight} require post-hoc validation threshold calibration?]
+    Weighting positive samples by $w$ shifts optimal logits upward by $+\ln(w)$, inflating recall at $\tau=0.50$ while hurting precision. Calibrating $\tau_c$ on held-out \texttt{val} blocks restores optimal F1 without test leakage.
+
+  \item[Q9. Why is Expected Calibration Error (ECE) critical when feeding CNN outputs to A*?]
+    A* weights step risk by continuous $p_{\text{hazard}}$; miscalibrated overconfident probabilities distort the cost landscape and trigger unnecessary energy-draining detours.
+
+  \item[Q10. Why does ISRO SAC evaluate $24\text{ m}\times 24\text{ m}$ landing pads using \emph{maximum} rather than \emph{mean} slope?]
+    A single steep rock or crater rim under one lander footpad causes touchdown tip-over even if the average slope across the $24\text{ m}$ square is gentle.
+
+  \item[Q11. Why must downsampling from $0.25\text{ m/px}$ OHRC to a $4\text{ m/cell}$ planning grid use max-pooling?]
+    Mean-pooling averages a deadly $1\text{ m}$ boulder with 240 benign soil pixels, erasing the obstacle; conservative max-pooling preserves worst-case slope and hazard risk.
+
+  \item[Q12. Why is $15^\circ$ the standard rover slope limit when static tip-over is $\sim 40^\circ$?]
+    Downhill regolith sinkage (Bekker's law), dynamic rock-bump roll, and wheel slip/entrapment in cohesionless lunar dust drastically reduce real-world stability margins above $15^\circ$.
+
+  \item[Q13. What makes Euclidean A* provably optimal on our traversability cost map?]
+    Since every step cost satisfies $w(u\to v) = \Delta s_{uv}(1 + \lambda C(v)) \ge \Delta s_{uv}$, Euclidean distance $h(n)$ never overestimates remaining cost (admissibility), guaranteeing global optimality.
+
+  \item[Q14. Why can dynamic INT8 run slower than ONNX FP32 on x86 CPUs for small depthwise U-Nets?]
+    Dynamic quantization adds per-layer float-to-int conversion overhead and lacks fused INT8 depthwise AVX kernels on x86; always profile on target hardware rather than assuming INT8 is faster.
+
+  \item[Q15. How do spacecraft computers survive cosmic-ray bit flips during autonomous inference?]
+    Using radiation-hardened silicon (RAD750, LEON-4, rad-tol FPGAs), ECC SRAM, and Triple Modular Redundancy (TMR)---which our $185\text{ KB}$ ONNX binary easily fits inside $<600\text{ KB}$ of on-chip SRAM.
+\end{description}

@@ -1,0 +1,66 @@
+\chapter{ISRO Safe Landing Site Selection: $24\text{ m}\times 24\text{ m}$ Sliding-Window Scoring}
+\label{ch:slz}
+
+Before a rover can drive a single centimeter, the lander must touch down upright without snapping a leg on a $0.5\text{ m}$ boulder or sliding into a $12^\circ$ crater rim. How did scientists at ISRO's **Space Applications Centre (SAC)** in Ahmedabad evaluate candidate sites across the South Pole to select **Chandrayaan-4's Mons Mouton MM-4** ($-84.289^\circ\text{ S}, 32.808^\circ\text{ E}$)?
+
+They divided the lunar surface into **$24\text{ m}\times 24\text{ m}$ touchdown grids** (accounting for lander leg span plus terminal guidance dispersion) and computed the fraction of grids passing strict slope, hazard, and illumination safety gates! \texttt{DRISHTI} implements this exact methodology in \texttt{src/planning/landing\_site.py}.
+
+\section{The Three Touchdown Safety Gates}
+
+For every candidate $24\text{ m}\times 24\text{ m}$ window $W(r, c)$ centered at grid cell $(r, c)$ (on our $4\text{ m/cell}$ grid, $W$ is a $6\times 6$ cell footprint), we compute three worst-case statistics:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Worst-Case Lander Slope:} $\theta_{\max}(W) = \max_{(u,v)\in W} \theta(u,v) \le 10.0^\circ$. Notice we use \textbf{maximum} (not mean!) slope: a lander leg hitting one $14^\circ$ local boulder ramp tips over even if the average slope of the $24\text{ m}$ square is $3^\circ$!
+  \item \textbf{Worst-Case Obstacle Risk:} $p_{\max}(W) = \max_{(u,v)\in W} p_{\text{hazard}}(u,v) \le 0.35$.
+  \item \textbf{Touchdown Illumination:} $f_{\text{sh}}(W) = \frac{1}{|W|}\sum_{(u,v)\in W} \mathbb{I}[p_{\text{shadow}} \ge 0.5] \le 0.05$ (ensuring solar panels generate power immediately after landing).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[scale=0.62]
+    \draw[step=1, Gray!40] (0,0) grid (8,6);
+    % Hazard cell
+    \fill[WarnAmber!60] (5,3) rectangle (6,4);
+    \node[font=\tiny\bfseries] at (5.5,3.5) {$14^\circ$};
+    % Rejected 24m pad overlapping hazard
+    \draw[very thick, dashed, WarnAmber] (3,2) rectangle (7,5);
+    \node[font=\scriptsize\bfseries, WarnAmber, above] at (5,5.05) {REJECTED $24\text{ m}$ Pad};
+    % Accepted safe 24m pad
+    \draw[very thick, ToyGreen, fill=ToyBg, fill opacity=0.45] (0,1) rectangle (3,4);
+    \node[font=\scriptsize\bfseries, ToyGreen, align=center] at (1.5,2.5) {SAFE\\Pad \#1\\Score 0.91};
+  \end{tikzpicture}
+  \caption{Sliding-window $24\text{ m}\times 24\text{ m}$ Safe Landing Zone (SLZ) scoring: a single steep or rocky cell invalidates any landing pad overlapping it.}
+\end{figure}
+
+\section{Continuous Safety Score, Hazard Factor, and Non-Maximum Suppression}
+
+Every window passing all three gates receives a continuous score $S(r, c) \in (0, 1]$:
+\begin{equation}
+  S(r, c) = 0.45\left(1 - \frac{\theta_{\max}}{10^\circ}\right) + 0.40\left(1 - \frac{p_{\max}}{0.35}\right) + 0.15\left(1 - \frac{f_{\text{sh}}}{0.05}\right),
+\end{equation}
+and the strip's overall \textbf{Hazard Factor} (directly analogous to ISRO SAC's $9.89\%$ hazard factor reported for Mons Mouton MM-4!) is:
+\begin{equation}
+  \text{Hazard Factor (\%)} = 100 \times \left(1 - \frac{\text{Number of Safe } 24\text{ m Grids}}{\text{Total Valid } 24\text{ m Grids}}\right).
+\end{equation}
+Finally, greedy \textbf{2D Non-Maximum Suppression (NMS)} with minimum separation $d_{\min} = 60\text{ m}$ picks the top-$K$ distinct landing pads, exports them to selenographic GeoJSON, and hands Pad \#1 directly to Stage 2 A* as the rover's landing start point!
+
+\begin{plainbox}[In Plain English: Fast $O(N)$ Implementation via \texttt{maximum\_filter}]
+  Checking every $6\times 6$ window with nested Python loops over a huge OHRC strip would take minutes. Instead, \texttt{scipy.ndimage.maximum\_filter(slope\_grid, size=6)} computes the exact sliding maximum across a $512\times 5{,}000$ strip in under $20\text{ milliseconds}$ in C!
+\end{plainbox}
+
+\begin{toybox}[Work It Out By Hand: Scoring Two Candidate $24\text{ m}$ Landing Pads]
+  Compare Pad A (gentle sunlit plateau) vs. Pad B (near a shadowed crater rim) under ISRO's three gates ($\theta_{\max} \le 10^\circ$, $p_{\max} \le 0.35$, $f_{\text{sh}} \le 0.05$):
+  \begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Pad A:} $\theta_{\max} = 4.0^\circ$, $p_{\max} = 0.07$, $f_{\text{sh}} = 0.00$. All gates pass!
+    \[
+      S_A = 0.45\left(1 - \frac{4.0}{10.0}\right) + 0.40\left(1 - \frac{0.07}{0.35}\right) + 0.15(1 - 0) = 0.27 + 0.32 + 0.15 = \mathbf{0.74}.
+    \]
+    \item \textbf{Pad B:} $\theta_{\max} = 3.0^\circ$, $p_{\max} = 0.05$, $f_{\text{sh}} = 0.08$. Fails illumination gate ($0.08 > 0.05$) $\implies S_B = \mathbf{0.00}$ (rejected!).
+  \end{itemize}
+\end{toybox}
+
+\begin{checkbox}[60-Second Self-Check]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item Why does \texttt{evaluate\_safe\_landing\_zones()} use \texttt{maximum\_filter} for slope instead of \texttt{uniform\_filter} (mean)?
+    \item On a $4.0\text{ m/cell}$ grid, how many grid cells wide is a $24\text{ m}\times 24\text{ m}$ lander touchdown window?
+  \end{enumerate}
+\end{checkbox}

@@ -1,0 +1,99 @@
+\chapter{Classical Physics-Based Hazard Detection: Shadow Dipoles \& Morphology}
+\label{ch:classical_cv}
+
+Before training a single neural network weight, a disciplined space engineer builds a \textbf{physics-based classical baseline}. Why? Two reasons: (1) it proves whether deep learning is genuinely necessary, and (2) its failure modes expose the exact physics your neural network must learn to solve.
+
+\section{Illumination Polarity: Telling a Crater from a Boulder}
+
+Look at a lunar image illuminated from the top-left ($\mathbf{u}_{\text{sun}}$ points upper-left, $\mathbf{u}_{\text{sh}}$ points lower-right). How can your eye instantly tell a \textbf{concave crater} from a \textbf{convex boulder}?
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[scale=0.92]
+    % Left: Concave Crater
+    \begin{scope}[xshift=0cm]
+      \node[font=\small\bfseries, PrimaryNavy] at (2.5, 2.8) {Concave Crater (Hole)};
+      \draw[very thick, PrimaryNavy] (0,1.2) -- (1.0,1.2) .. controls (1.5,0.2) and (3.5,0.2) .. (4.0,1.2) -- (5.0,1.2);
+      % Sun ray
+      \draw[very thick, IsroSaffron, -{Stealth[length=2.5mm]}] (0.1,2.3) -- (2.9,0.55);
+      \node[IsroSaffron, font=\footnotesize\bfseries] at (0.6,2.45) {Sun};
+      % Shadowed up-sun wall
+      \draw[line width=3.5pt, black!80] (1.0,1.2) .. controls (1.4,0.45) and (2.2,0.4) .. (2.6,0.45);
+      \node[font=\scriptsize\bfseries, below] at (1.7,0.35) {Dark (up-sun)};
+      % Bright down-sun wall
+      \draw[line width=3.5pt, IsroSaffron] (2.9,0.5) .. controls (3.4,0.6) and (3.8,0.95) .. (4.0,1.2);
+      \node[font=\scriptsize\bfseries, WarnAmber, below] at (3.7,0.55) {Bright (down-sun)};
+    \end{scope}
+
+    % Right: Convex Boulder
+    \begin{scope}[xshift=6.8cm]
+      \node[font=\small\bfseries, PrimaryNavy] at (2.5, 2.8) {Convex Boulder (Bump)};
+      \draw[very thick, PrimaryNavy] (0,1.2) -- (1.4,1.2) .. controls (1.8,2.1) and (2.8,2.1) .. (3.2,1.2) -- (5.0,1.2);
+      % Sun ray
+      \draw[very thick, IsroSaffron, -{Stealth[length=2.5mm]}] (0.1,2.3) -- (1.8,1.75);
+      \draw[dashed, IsroSaffron] (2.4,1.95) -- (4.5,1.2);
+      % Bright up-sun face
+      \draw[line width=3.5pt, IsroSaffron] (1.4,1.2) .. controls (1.6,1.8) and (2.0,1.95) .. (2.3,1.95);
+      \node[font=\scriptsize\bfseries, WarnAmber, below] at (1.4,1.15) {Bright (up-sun)};
+      % Cast shadow down-sun
+      \draw[line width=3.5pt, black!80] (3.2,1.18) -- (4.5,1.18);
+      \node[font=\scriptsize\bfseries, below] at (3.9,1.15) {Dark (down-sun)};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{The fundamental lunar polarity flip: along the cast-shadow vector $\mathbf{u}_{\text{sh}}$, a \textbf{crater} transitions \emph{Dark $\to$ Bright}, whereas a \textbf{boulder} transitions \emph{Bright $\to$ Dark}.}
+\end{figure}
+
+\begin{plainbox}[In Plain English: The Polarity Rule]
+  Walk across the image in the direction shadows point ($\mathbf{u}_{\text{sh}}$):
+  \begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Dark followed by Bright} = \textbf{Crater} (you stepped into the shadowed near wall, then saw the sunlit far wall).
+    \item \textbf{Bright followed by Dark} = \textbf{Boulder} (you saw the sunlit front face of the rock, then stepped into its cast shadow behind it).
+  \end{itemize}
+\end{plainbox}
+
+\section{Directional Shadow-Pair Correlation \& Difference-of-Gaussians}
+
+In \texttt{src/models/solar\_baseline.py}, \texttt{SolarGeometryBaseline} turns that physical intuition into exact math:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Multi-Scale Crater Pairing:} Standardize the image $z(x, y) = (I - \mu)/\sigma$. For each crater radius scale $s \in \{8, 16, 32\}\text{ px}$ ($2\text{ m}, 4\text{ m}, 8\text{ m}$ at OHRC $0.25\text{ m/px}$), shift the image along $-\mathbf{u}_{\text{sh}}$ by $s$ pixels and take the geometric mean of local darkness and down-sun brightness:
+  \begin{equation}
+    R_{\text{crater}}(x, y; s) = \sqrt{\,\operatorname{clip}\!\big(-z(x,y)\big) \cdot \operatorname{clip}\!\big(z(x + s\,u_{\text{sh},x},\; y + s\,u_{\text{sh},y})\big)\,}.
+  \end{equation}
+  \item \textbf{Difference-of-Gaussians (DoG) for Compact Boulders:} Subtract a wide Gaussian blur ($\sigma_2 = 2.5\text{ px}$) from a tight Gaussian blur ($\sigma_1 = 1.0\text{ px}$):
+  \begin{equation}
+    \text{DoG}(x, y) = G_{\sigma_1} * I - G_{\sigma_2} * I.
+  \end{equation}
+  This bandpass filter erases smooth hillslopes while making $0.5\text{ m}$--$2\text{ m}$ bright rock glints pop out sharply. Pairing a bright DoG peak with a negative DoG trough $4\text{ px}$ down-sun isolates true convex boulders!
+\end{enumerate}
+
+\begin{astrobox}[Your Astronomy Twin: Unsharp Masking \& \texttt{SExtractor} Mexican-Hat Filters]
+  The Difference-of-Gaussians ($\text{DoG}$) is a fast approximation to the Laplacian-of-Gaussian (Mexican-hat) wavelet used in astronomical point-source detection (\texttt{SExtractor} / \texttt{DAOFIND}) to find stars sitting on top of a diffuse galaxy halo! Here, the ``stars'' are lunar boulders and the ``galaxy halo'' is the rolling highland terrain.
+\end{astrobox}
+
+\section{Mathematical Morphology: Cleaning Noisy Masks}
+
+Raw thresholded masks contain 1-pixel noise specks and tiny pinholes. Using a $3\times 3$ structuring element:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Opening} (Erosion $\to$ Dilation): deletes isolated salt-noise specks without shrinking real craters.
+  \item \textbf{Closing} (Dilation $\to$ Erosion): seals small pinholes inside deep-shadow blobs.
+  \item \textbf{Connected-Component Area Filtering:} rejects boulder blobs larger than $160\text{ px}$ ($10\text{ m}^2$ at $0.25\text{ m/px}$) so sunlit crater rims are not mislabeled as giant boulders.
+\end{itemize}
+
+\begin{toybox}[Work It Out By Hand: 1D Crater vs. Boulder Polarity Score]
+  Suppose sunlight comes from the left ($\mathbf{u}_{\text{sh}} = +1$ along $x$). Compare two 1D standardized profiles $z[x]$ with shift $s = 2$:
+  \begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Crater:} $z = [0,\; -1.8,\; -1.2,\; +1.6,\; +0.4]$. At $x=1$: $-z[1] = +1.8$ (dark) and $z[1+2] = +1.6$ (bright) $\implies$ strong crater pair!
+    \item \textbf{Boulder:} $z = [0,\; +2.2,\; +0.5,\; -1.5,\; 0]$. At $x=1$: $z[1] = +2.2$ (bright) and $-z[1+2] = +1.5$ (dark) $\implies$ strong boulder dipole, zero crater response!
+  \end{itemize}
+\end{toybox}
+
+\begin{pitfallbox}[Watch Out! Why the Classical Baseline Struggles at the South Pole]
+  Under $74^\circ$--$85^\circ$ grazing illumination, a gentle $6^\circ$ undulation casts a long shadow whose edge sits next to a slightly brighter sunlit slope. The hand-crafted shadow-pair detector cannot tell a true crater bowl from a random grazing shadow edge, producing $\sim 30\%$ false-alarm rates in shadow zones! That exact failure motivates our learned U-Net in Chapter~\ref{ch:unet}.
+\end{pitfallbox}
+
+\begin{checkbox}[60-Second Self-Check]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item If the Sun moves from East to West (azimuth shifts by $180^\circ$), what happens if you forget to update $\mathbf{u}_{\text{sh}}$ in the shadow-pair baseline?
+    \item Why do we apply an upper area cap (\texttt{boulder\_max\_area\_px}) to boulder connected components?
+  \end{enumerate}
+\end{checkbox}

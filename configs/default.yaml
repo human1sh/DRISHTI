@@ -1,0 +1,119 @@
+project:
+  name: DRISHTI
+  seed: 42
+  mission_scope: "100% Indian Lunar Data — ISRO Chandrayaan-2 OHRC (0.25 m/px) + TMC-2 DEM (5 m/px)"
+  ohrc_only: true
+
+paths:
+  raw_dir: data/raw
+  ohrc_dir: data/raw/ohrc
+  tmc2_dir: data/raw/tmc2
+  processed_dir: data/processed
+  outputs_dir: outputs
+  figures_dir: outputs/figures
+  reports_dir: outputs/reports
+  models_dir: outputs/models
+
+# Official ISRO Lunar Rover Target Regions (Priority Tagging for Multi-Strip OHRC Archive)
+mission_targets:
+  CY4_MM4:
+    name: "Chandrayaan-4 Primary Landing Site (Mons Mouton MM-4)"
+    lat_deg: -84.289
+    lon_deg: 32.808
+    search_radius_deg: 2.0
+    pradan_bbox: { min_lat: -85.5, max_lat: -83.0, min_lon: 30.0, max_lon: 36.0 }
+  CY5_LUPEX_SDR:
+    name: "Chandrayaan-5 / LUPEX Target Region (Shackleton-de Gerlache Ridge)"
+    lat_deg: -89.45
+    lon_deg: 222.70
+    search_radius_deg: 2.0
+    pradan_bbox: { min_lat: -90.0, max_lat: -87.5, min_lon: 0.0, max_lon: 360.0 }
+  CY3_SHIV_SHAKTI:
+    name: "Chandrayaan-3 Statio Shiv Shakti"
+    lat_deg: -69.373
+    lon_deg: 32.319
+    search_radius_deg: 1.5
+    pradan_bbox: { min_lat: -70.5, max_lat: -68.5, min_lon: 31.0, max_lon: 34.0 }
+
+data:
+  default_ohrc_pixel_scale_m: 0.25
+  max_acquisition_date: "2024-03-31"  # Restrict catalog runs strictly pre-April 2024 (before 2024-04-01)
+  # Full-strip streaming parameters (zero cropping of OHRC strips; memory-mapped reads)
+  stream_full_strip: true
+  max_tiles_per_strip: 120  # Stratified tiles per strip for Stage 1 CV training/eval (480 total across 4 strips)
+  auto_extract_pradan_zips: true
+
+classes:
+  0: crater
+  1: boulder
+  2: deep_shadow
+
+tiling:
+  tile_size: 256
+  stride: 256
+  min_valid_fraction: 0.90
+
+splits:
+  # Spatial macro-block grid per OHRC strip (zero tile overlap between train/val/test)
+  block_rows: 4
+  block_cols: 4
+  train_ratio: 0.625
+  val_ratio: 0.1875
+  test_ratio: 0.1875
+
+labeling:
+  # Multi-cue reference hazard inventory (ISRO TMC-2 DEM + OHRC 0.24 m/px radiometry,
+  # plus Frankot-Chellappa SfS / OHRC dipole cues where TMC-2 has PSR voids)
+  deep_shadow_percentile: 10.0
+  deep_shadow_max_dn: 0.055  # DN <= 14/255 for 89-90 deg South Pole grazing incidence
+  crater_tpi_radius_m: 30.0
+  crater_tpi_depth_m: -2.0
+  crater_slope_min_deg: 10.0
+  crater_min_area_px: 80
+  boulder_dog_sigma_small: 1.0
+  boulder_dog_sigma_large: 2.5
+  boulder_zscore_min: 2.6
+  boulder_shadow_pair_shift_px: 4
+  boulder_max_area_px: 160
+
+baseline:
+  # Classical solar-azimuth shadow-pair & morphological detector (OHRC optical + PDS4 XML only)
+  shadow_dn_threshold: 0.055
+  bright_zscore_threshold: 1.15
+  crater_pair_shifts_px: [8, 16, 32]
+  crater_pair_threshold: 0.35
+  crater_min_area_px: 64
+  boulder_zscore_threshold: 2.4
+  boulder_pair_shift_px: 4
+  boulder_max_area_px: 160
+
+training:
+  base_channels: 16
+  epochs: 22
+  batch_size: 8
+  lr: 0.003
+  weight_decay: 0.0001
+  device: cpu
+  pos_weight_cap: 8.0
+
+evaluation:
+  prob_threshold: 0.50
+  low_sun_shadow_buffer_px: 5
+
+planning:
+  # Physics-aware rover traversability cost map (ISRO lunar rover spec)
+  max_slope_deg: 15.0        # Rover tip-over hard limit
+  w_slope: 0.45
+  w_hazard: 0.40
+  w_shadow: 0.15
+  grid_downsample: 16        # 16 px @ 0.25 m/px = 4.0 m/cell rover planning grid
+  clearance_radius_cells: 2  # Safety inflation around impassable >15 deg slopes
+  hazard_risk_multiplier: 6.0
+
+onnx:
+  opset: 18
+  benchmark_runs: 30
+  warmup_runs: 5
+  enable_int8: true
+  max_int8_f1_drop: 0.02
+  max_int8_iou_drop: 0.02

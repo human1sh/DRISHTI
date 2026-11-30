@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use DRISHTI in your lunar perception or autonomy research, please cite it as below."
+type: software
+title: "DRISHTI: Physics-Grounded Lunar Hazard Estimation & Safe Rover Route Planning from ISRO Chandrayaan-2 OHRC"
+authors:
+  - family-names: Bhisikar
+    given-names: Himanshu Abhay
+    affiliation: "Indian Institute of Technology Indore"
+    orcid: "https://orcid.org/0000-0001-9477-1057"
+date-released: "2024-12-01"
+repository-code: "https://github.com/human1sh/DRISHTI"
+license: MIT
+version: "1.0.0"
+keywords:
+  - Lunar Navigation
+  - ISRO Chandrayaan-2 OHRC
+  - Chandrayaan-4 Mons Mouton
+  - Chandrayaan-5 LUPEX
+  - Hazard Detection
+  - Safe Rover Path Planning
+  - A-Star
+  - ONNX Runtime

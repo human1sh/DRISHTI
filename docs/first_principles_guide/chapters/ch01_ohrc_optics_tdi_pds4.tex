@@ -1,0 +1,69 @@
+\chapter{Pushbroom Orbital Optics, TDI Photon Statistics, and PDS4 Memory Mapping}
+\label{ch:ohrc_optics}
+
+\section{Pinhole Orbital Geometry and Pushbroom Swath Kinematics}
+
+The Chandrayaan-2 Orbiter High Resolution Camera (\textbf{OHRC}) is a $300\text{ mm}$ aperture Ritchey--Chr\'etien catadioptric telescope orbiting the Moon at nominal altitude $H \approx 100\text{ km}$. Unlike a framing sensor, OHRC images via a $12{,}000$-element linear \textbf{Time Delay Integration (TDI)} CCD oriented cross-track to the orbital velocity vector.
+
+\begin{derivebox}[First-Principles Derivation: Orbital Velocity, Dwell Time, and GSD]
+For a circular lunar orbit at altitude $H = 100\text{ km}$ above mean lunar radius $R_{\text{Moon}} = 1737.4\text{ km}$ ($\mu_{\text{Moon}} = G M_{\text{Moon}} = 4.90487 \times 10^{12}\text{ m}^3/\text{s}^2$), the orbital radius is $r = R_{\text{Moon}} + H = 1.8374 \times 10^6\text{ m}$. By vis-viva mechanics:
+\begin{equation}
+  v_{\text{orb}} = \sqrt{\frac{\mu_{\text{Moon}}}{r}} = \sqrt{\frac{4.90487 \times 10^{12}}{1.8374 \times 10^6}} \approx 1633.8\text{ m/s}.
+\end{equation}
+The sub-satellite ground-track speed scales by $R_{\text{Moon}} / r$:
+\begin{equation}
+  v_{\text{ground}} = v_{\text{orb}} \frac{R_{\text{Moon}}}{R_{\text{Moon}} + H} \approx 1544.9\text{ m/s}.
+\end{equation}
+With detector pixel pitch $p_{\text{det}} = 10\,\mu\text{m}$ and effective focal length $f \approx 4.0\text{ m}$, the Ground Sampling Distance (GSD) and single-line dwell time $t_{\text{line}}$ are:
+\begin{equation}
+  \text{GSD} = \frac{p_{\text{det}}\,H}{f} = 0.25\text{ m/px}, \qquad
+  t_{\text{line}} = \frac{\text{GSD}}{v_{\text{ground}}} = \frac{0.25}{1544.9} \approx 161.8\,\mu\text{s}.
+\end{equation}
+Across $N_s = 12{,}000$ cross-track samples, the swath width is $W_{\text{swath}} = N_s \cdot \text{GSD} = 3.00\text{ km}$.
+\end{derivebox}
+
+\section{TDI Signal-to-Noise Ratio Theorem}
+
+At grazing South Polar incidence ($i \approx 80^\circ$), an exposure of $161.8\,\mu\text{s}$ collects too few solar-reflected photons to overcome CCD readout noise $\sigma_{\text{read}}$. TDI solves this by shifting photo-electrons synchronously down $M_{\text{TDI}}$ CCD stages at rate $1/t_{\text{line}}$ before a single readout event.
+
+\begin{theorem}[TDI Signal-to-Noise Gain and Asymptotic Scaling]
+\label{thm:tdi_snr}
+Let $N_{\text{ph}} > 0$ be the mean photo-electron count per pixel per single line dwell $t_{\text{line}}$, $N_{\text{dark}} \ge 0$ be the dark-current count per stage, and $\sigma_{\text{read}} > 0$ be the RMS readout noise paid once at the serial register. Assuming independent Poisson photon and dark counts, the SNR after $M \ge 1$ synchronous TDI stages is:
+\begin{equation}
+  \text{SNR}(M) = \frac{M\, N_{\text{ph}}}{\sqrt{M(N_{\text{ph}} + N_{\text{dark}}) + \sigma_{\text{read}}^2}},
+  \label{eq:tdi_snr}
+\end{equation}
+which is strictly increasing in $M$ with two limiting regimes:
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Read-Noise-Limited Regime} ($M(N_{\text{ph}} + N_{\text{dark}}) \ll \sigma_{\text{read}}^2$): $\text{SNR}(M) \approx \frac{N_{\text{ph}}}{\sigma_{\text{read}}}\,M$ (linear gain $\propto M$).
+  \item \textbf{Photon-Shot-Noise-Limited Regime} ($M N_{\text{ph}} \gg \sigma_{\text{read}}^2$): $\text{SNR}(M) \approx \frac{N_{\text{ph}}}{\sqrt{N_{\text{ph}} + N_{\text{dark}}}}\,\sqrt{M}$ (square-root gain $\propto \sqrt{M}$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Differentiating $\text{SNR}(M)^2 = \frac{M^2 N_{\text{ph}}^2}{M(N_{\text{ph}} + N_{\text{dark}}) + \sigma_{\text{read}}^2}$ with respect to $M$ yields:
+\[
+  \frac{d}{dM}\!\left(\text{SNR}^2\right) = N_{\text{ph}}^2 \frac{M^2(N_{\text{ph}} + N_{\text{dark}}) + 2 M \sigma_{\text{read}}^2}{\bigl[M(N_{\text{ph}} + N_{\text{dark}}) + \sigma_{\text{read}}^2\bigr]^2} > 0 \quad \forall M \ge 1.
+\]
+Hence $\text{SNR}(M)$ is strictly increasing; the two asymptotic limits follow immediately by dropping the dominated denominator term (full details in Appendix~\ref{app:proofs}).
+\end{proof}
+
+\begin{pitfallbox}[Discovery \& Pitfall: Velocity-Mismatch MTF Degradation in TDI]
+  If the CCD charge-transfer velocity $v_{\text{TDI}}$ mismatches the true ground-track velocity $v_{\text{ground}}$ by relative error $\delta_v = |v_{\text{TDI}} - v_{\text{ground}}|/v_{\text{ground}}$ (caused by local terrain elevation relief $\Delta z$ changing $H$!), the image smears along-track by $\Delta L = M\,\delta_v\,\text{GSD}$, multiplying the optical Modulation Transfer Function by $\operatorname{sinc}(M\,\delta_v\,f_y\,\text{GSD})$. Thus $M_{\text{TDI}}$ trades higher SNR against tighter attitude/velocity synchronization.
+\end{pitfallbox}
+
+\section{ISRO PDS4 Archive Format and Zero-Copy \texttt{np.memmap} Complexity}
+
+Per ISRO's official \texttt{ch2\_ohrc\_data\_products\_user\_guide.pdf} and \texttt{ch2\_tmc2\_data\_products\_user\_guide.pdf}, calibrated PRADAN deliveries detach binary pixel payloads (\texttt{.img}) from XML schema labels (\texttt{.xml}):
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{OHRC Calibrated (\texttt{ch2\_ohr\_ncp\_*\_d\_img\_*}):} \texttt{UnsignedByte} (\texttt{uint8}), $1\text{ byte/px}$, shape $(L, S) \approx (90{,}000, 12{,}000) \implies 1.08\text{ GB}$ uncompressed.
+  \item \textbf{TMC-2 Derived DTM (\texttt{ch2\_tmc\_ndn\_*\_d\_dtm\_*}):} \texttt{UnsignedLSB2} (\texttt{<u2}, little-endian 16-bit), $2\text{ bytes/px}$, $5\text{ m/px}$.
+\end{itemize}
+
+\begin{workedbox}[Worked DRISHTI Memory Budget: Full-Strip \texttt{memmap} vs.\ In-RAM Cubes]
+Let a full OHRC strip have $L = 90{,}000, S = 12{,}000$ ($1.08\times 10^9$ pixels):
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Naive full-strip RAM load:} \texttt{float32} ortho ($4.32\text{ GB}$) + 3-channel \texttt{float32} hazard probabilities ($12.96\text{ GB}$) + slope ($4.32\text{ GB}$) = \textbf{$21.6\text{ GB}$ RAM} (OOM crash!).
+  \item \textbf{DRISHTI streaming (\texttt{open\_ohrc\_memmap} + \texttt{build\_streaming\_strip\_traversability}):} Only one $256\times 256$ tile ($256\text{ KB}$) is materialized at a time, directly max-pooled by $16\times$ into a $(5{,}625 \times 750)$ traversability grid ($4.0\text{ m/cell}$, $4.22\times 10^6$ cells $\times 4\text{ B} = \mathbf{16.9\text{ MB}}$)---a \textbf{$1{,}278\times$ peak RAM reduction} with zero loss of native $0.25\text{ m/px}$ worst-case boulder detection!
+\end{itemize}
+\end{workedbox}

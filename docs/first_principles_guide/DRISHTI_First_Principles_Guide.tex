@@ -1,0 +1,172 @@
+\documentclass[11pt,a4paper,oneside]{report}
+
+\usepackage[top=0.95in,bottom=0.95in,left=1.0in,right=1.0in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[dvipsnames,svgnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{PrimaryNavy}{HTML}{1D3557}
+\definecolor{AccentTeal}{HTML}{0077B6}
+\definecolor{AstroPurple}{HTML}{4A2C7A}
+\definecolor{WarnAmber}{HTML}{B45309}
+\definecolor{SoftBg}{HTML}{F4F7FA}
+\definecolor{AstroBg}{HTML}{F5F0FA}
+\definecolor{CalcBg}{HTML}{EFF8F5}
+\definecolor{PitfallBg}{HTML}{FFF8EC}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=PrimaryNavy,
+  urlcolor=AccentTeal,
+  citecolor=PrimaryNavy,
+  pdftitle={From Orbital Pushbroom Photons to Autonomous Lunar Traverses: First-Principles Theory and Mathematics of DRISHTI},
+  pdfauthor={Himanshu Abhay Bhisikar}
+}
+
+\pagestyle{fancy}
+\setlength{\headheight}{14pt}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{PrimaryNavy}{\nouppercase{\leftmark}}}
+\fancyhead[R]{\small\textcolor{Gray}{DRISHTI: First-Principles Guide}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.0pt}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{PrimaryNavy}}
+  {\filleft\Large\textsc{Chapter \thechapter}}
+  {0.6ex}
+  {\titlerule[1.2pt]\vspace{1ex}\Huge}
+  [\vspace{1ex}\titlerule]
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{PrimaryNavy}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{AccentTeal}}{\thesubsection}{0.8em}{}
+
+\tcbset{
+  boxrule=0.8pt,
+  arc=3pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\bfseries
+}
+
+\newtcolorbox{astrobox}[1][Astrophysics \& EO Analog]{
+  colback=AstroBg,
+  colframe=AstroPurple,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{derivebox}[1][First-Principles Derivation]{
+  colback=SoftBg,
+  colframe=PrimaryNavy,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{workedbox}[1][Worked DRISHTI Calculation]{
+  colback=CalcBg,
+  colframe=AccentTeal,
+  coltitle=white,
+  title={#1}
+}
+
+\newtcolorbox{pitfallbox}[1][Discovery \& Pitfall]{
+  colback=PitfallBg,
+  colframe=WarnAmber,
+  coltitle=white,
+  title={#1}
+}
+
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{SoftBg},
+  frame=single,
+  rulecolor=\color{PrimaryNavy!35},
+  breaklines=true,
+  keywordstyle=\color{PrimaryNavy}\bfseries,
+  commentstyle=\color{Gray}\itshape,
+  stringstyle=\color{AccentTeal}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.0cm}
+  {\large\textsc{\textcolor{AccentTeal}{A First-Principles Mathematical \& Engineering Monograph on Lunar Orbital Perception and Rover Autonomy}}}\\[0.8cm]
+  \rule{\textwidth}{1.8pt}\\[0.5cm]
+  {\Huge\bfseries\textcolor{PrimaryNavy}{DRISHTI: First-Principles Theory}}\\[0.35cm]
+  {\Large\bfseries\textcolor{PrimaryNavy}{Physics, Mathematics, and Flight-Edge Engineering of\\ISRO Chandrayaan-2 OHRC Hazard CV \& Safe Rover Autonomy}}\\[0.5cm]
+  \rule{\textwidth}{1.8pt}\\[1.0cm]
+
+  {\large
+  \textit{Deriving Pushbroom TDI Photon Statistics, Polar Stereographic Geodesy,\\
+  Lommel--Seeliger Lunar Radiative Transfer, Variational Frankot--Chellappa Shape-from-Shading,\\
+  Directional Illumination Dipoles, Solar-Frame Depthwise-Separable U-Nets,\\
+  Bayes-Optimal Logit Calibration \& ECE, Minimax $24\text{ m}$ Safe Landing Zones,\\
+  Bekker Lunar Terramechanics, Admissible A* Optimality, and Guarded ONNX Edge Deployment}}\\[1.0cm]
+
+  \begin{tcolorbox}[colback=SoftBg,colframe=PrimaryNavy,width=0.92\textwidth]
+    \centering
+    \textbf{100\% Indian Lunar Sensors:} ISRO Chandrayaan-2 OHRC ($0.25\text{ m/px}$, $3\text{ km}$ swath, PDS4) + TMC-2 Derived DTM ($5\text{ m/px}$)\\
+    \textbf{Priority Mission Targets:} Chandrayaan-4 Mons Mouton MM-4 ($-84.289^\circ\text{ S}, 32.808^\circ\text{ E}$) $\cdot$ Chandrayaan-5 / LUPEX Shackleton--de Gerlache Ridge ($-89.45^\circ\text{ S}$) $\cdot$ Chandrayaan-3 Statio Shiv Shakti ($-69.373^\circ\text{ S}, 32.319^\circ\text{ E}$)\\
+    \textbf{Lineage:} ISRO BAH 2024 (\#2 OHRC Hazard Detection + \#3 Safe Lunar Navigation) $\cdot$ Astrophysics/EO (\texttt{AUTO-GASP}, \texttt{create\_UVIT\_PSF}, \texttt{VISTAR}, \texttt{KINETIC})\\
+    \textbf{Repository:} \texttt{5\_DRISHTI} (\href{https://github.com/human1sh/DRISHTI}{\texttt{github.com/human1sh/DRISHTI}})
+  \end{tcolorbox}
+
+  \vfill
+  {\Large\textbf{Himanshu Abhay Bhisikar}}\\[0.3cm]
+  {\normalsize BS--MS Physics, IISER Pune $\cdot$ Former Researcher, IIA Bengaluru, IUCAA Pune \& IIT Indore}\\[0.5cm]
+  {\small\textcolor{Gray}{Self-Contained Technical Monograph $\cdot$ Version 1.0 (100\% ISRO OHRC Release)}}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\input{chapters/ch00_preface}
+\input{chapters/ch01_ohrc_optics_tdi_pds4}
+\input{chapters/ch02_selenographic_geodesy_projections}
+\input{chapters/ch03_lunar_radiative_transfer_photometry}
+\input{chapters/ch04_integrable_sfs_frankot_chellappa}
+\input{chapters/ch05_classical_dipoles_and_morphology}
+\input{chapters/ch06_spatial_splits_and_compact_unet}
+\input{chapters/ch07_imbalance_losses_and_calibration}
+\input{chapters/ch08_slz_terramechanics_and_astar}
+\input{chapters/ch09_onnx_quantization_and_flight_edge}
+
+\appendix
+\input{chapters/appA_proofs}
+\input{chapters/appB_code_walkthrough}
+\input{chapters/appC_interview_bank}
+
+\end{document}

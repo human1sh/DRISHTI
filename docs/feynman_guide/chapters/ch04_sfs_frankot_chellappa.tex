@@ -1,0 +1,113 @@
+\chapter{Shape-from-Shading \& Frankot--Chellappa FFT: 3D Terrain from One Image}
+\label{ch:sfs}
+
+What happens when ISRO's Chandrayaan-2 OHRC photographs a brand-new corner of Mons Mouton at $0.25\text{ m/px}$, but no stereo TMC-2 DEM exists for that strip yet? Can we reconstruct the 3D hills, crater bowls, and terrain slopes from \emph{a single black-and-white photograph}?
+
+Yes! In planetary science this inverse problem is called \textbf{photoclinometry} or \textbf{Shape-from-Shading (SfS)}---and it is one of the most elegant applications of vector calculus and 2D Fourier transforms in all of space physics.
+
+\section{From Brightness Perturbations to Surface Slopes}
+
+Let $z(x, y)$ be the unknown lunar elevation (in meters) above a local horizontal plane, with partial derivatives (dimensionless slopes):
+\[
+  p(x, y) = \frac{\partial z}{\partial x}, \qquad q(x, y) = \frac{\partial z}{\partial y}.
+\]
+The upward-pointing unit surface normal is $\hat{\mathbf{n}} = \frac{(-p, -q, 1)}{\sqrt{1 + p^2 + q^2}}$. For gentle slopes ($p^2 + q^2 \ll 1$), linearizing the Lommel--Seeliger reflectance $R_{\text{LS}}(i, e) = \frac{\mu_0}{\mu_0 + \mu}$ around a flat plane yields the fractional brightness change:
+\begin{equation}
+  \frac{I(x, y) - I_0}{I_0} \approx \underbrace{\left(\frac{\mu}{\mu_0 + \mu}\right) \tan(i)}_{\text{Lommel--Seeliger sensitivity } \kappa} \cdot \big[-(p\,s_x + q\,s_y)\big],
+\end{equation}
+where $(s_x, s_y) = \mathbf{u}_{\text{sun}}$ is the horizontal unit vector toward the Sun.
+
+\begin{plainbox}[In Plain English: Reading Hills Like a Topographic Map]
+  A hillside tilted \emph{toward} the Sun catches more sunlight and looks brighter than average ($I > I_0$). A hillside tilted \emph{away} from the Sun looks dimmer ($I < I_0$). Dividing the relative brightness change by $\kappa$ gives us an estimate of how steeply the ground tilts along the Sun's direction!
+\end{plainbox}
+
+\section{The Integrability Problem: Why Naive Integration Fails}
+
+Suppose you estimate $(p, q)$ at every pixel from brightness, and try to integrate $z(x, y) = \int p\,dx$ row by row. Real images contain CCD noise, albedo variations (e.g., bright crater ejecta rays), and shadows. Because of noise, your estimated gradient field $(p, q)$ is \textbf{not curl-free}:
+\begin{equation}
+  \frac{\partial p}{\partial y} \neq \frac{\partial q}{\partial x}.
+\end{equation}
+If you integrate around a closed loop on the image, you do not return to the same elevation! Row-by-row integration accumulates ugly horizontal ``streaking'' artifacts across the reconstructed DEM.
+
+\begin{astrobox}[Your Astronomy Twin: Helmholtz Decomposition \& Curl-Free Potentials]
+  In electrostatics, an electric field $\mathbf{E} = -\nabla \Phi$ must satisfy $\nabla \times \mathbf{E} = \mathbf{0}$ to come from a scalar potential $\Phi$. In \texttt{DRISHTI}, elevation $z(x,y)$ is our scalar potential, and $(p, q) = \nabla z$ is its gradient! Projecting noisy $(p, q)$ onto the nearest curl-free field is literally a 2D \textbf{Helmholtz projection} in Fourier space.
+\end{astrobox}
+
+\section{The Frankot--Chellappa Fourier Solution (1988)}
+
+We want the smooth, mathematically valid surface $z(x, y)$ whose true gradient $(\partial_x z, \partial_y z)$ is closest (in least squares) to our noisy photometric estimate $(p, q)$:
+\begin{equation}
+  \min_{z} \iint \left[ \left(\frac{\partial z}{\partial x} - p\right)^2 + \left(\frac{\partial z}{\partial y} - q\right)^2 \right] dx\,dy.
+\end{equation}
+By Parseval's theorem, differentiation in space becomes multiplication by $j\omega$ in 2D Fourier space ($\widehat{\partial_x z} = j\omega_x \hat{Z}$, $\widehat{\partial_y z} = j\omega_y \hat{Z}$). Minimizing the integrand at each spatial frequency $(\omega_x, \omega_y)$ gives the famous \textbf{Frankot--Chellappa closed-form formula}:
+\begin{equation}
+  \hat{Z}(\omega_x, \omega_y) = \frac{-j\omega_x \hat{P}(\omega_x, \omega_y) - j\omega_y \hat{Q}(\omega_x, \omega_y)}{\omega_x^2 + \omega_y^2 + \epsilon}, \qquad \hat{Z}(0, 0) = 0.
+\end{equation}
+Taking the inverse 2D FFT gives $z(x, y) = \operatorname{Re}\!\big(\mathcal{F}^{-1}\{\hat{Z}\}\big)$ in milliseconds!
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm,
+    box/.style={rectangle, draw=PrimaryNavy, fill=SoftBg, rounded corners=4pt, thick,
+                text width=2.8cm, align=center, minimum height=1.1cm, font=\footnotesize\bfseries},
+    arr/.style={-{Stealth[length=2.3mm]}, thick, AccentTeal}
+  ]
+    \node[box] (img) {OHRC Image\\$I(x,y)$};
+    \node[box, right=of img] (pq) {Lommel--Seeliger\\Slopes $(p, q)$};
+    \node[box, right=of pq] (fft) {2D FFT\\$(\hat{P}, \hat{Q})$};
+    \node[box, right=of fft, fill=AstroBg, draw=AstroPurple] (fc) {Frankot--Chellappa\\$\hat{Z}(\omega_x,\omega_y)$};
+    \node[box, below=0.75cm of fc, fill=ToyBg, draw=ToyGreen] (dem) {Integrable DEM\\$z(x,y)$ \& $\theta(x,y)$};
+
+    \draw[arr] (img) -- (pq);
+    \draw[arr] (pq) -- (fft);
+    \draw[arr] (fft) -- (fc);
+    \draw[arr] (fc) -- (dem);
+  \end{tikzpicture}
+  \caption{The Frankot--Chellappa Fourier Shape-from-Shading pipeline implemented in \texttt{src/physics/photometry.py}.}
+\end{figure}
+
+\begin{toybox}[Work It Out By Hand: Verifying One Fourier Mode]
+  Suppose the true lunar surface is a single cosine hill $z(x) = A \cos(\omega_0 x)$. Its derivative is $p(x) = -A\omega_0 \sin(\omega_0 x)$, whose Fourier coefficient at $+\omega_0$ is $\hat{P}(\omega_0) = \frac{j\omega_0 A}{2}$ (wait: $\mathcal{F}\{\cos(\omega_0 x)\} = \frac{1}{2}\delta(\omega-\omega_0)$, so $\widehat{\partial_x z}(\omega_0) = j\omega_0 \cdot \frac{A}{2}$). Plugging $\hat{P} = j\omega_0 \frac{A}{2}$ and $\hat{Q} = 0$ into Frankot--Chellappa:
+  \[
+    \hat{Z}(\omega_0) = \frac{-j\omega_0 \big(j\omega_0 \frac{A}{2}\big)}{\omega_0^2} = \frac{-j^2 \omega_0^2 \frac{A}{2}}{\omega_0^2} = \frac{A}{2} = \hat{Z}_{\text{true}}(\omega_0)!
+  \]
+  Because $-j^2 = +1$, the formula recovers the exact height amplitude $A$ with zero phase shift! In \texttt{tests/test\_physics\_and\_mission.py}, we verify $> 0.99$ correlation on a 2D Gaussian crater bowl.
+\end{toybox}
+
+\begin{pitfallbox}[Watch Out! Periodic Wrap-Around Ringing \& Polar Shadow $I_0$ Bias]
+  Two subtleties break naive Fourier SfS on real Chandrayaan-2 strips:
+  \begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{FFT Wrap-Around Ringing:} Real OHRC tiles are not periodic ($\tilde{z}(0,y) \neq \tilde{z}(W,y)$). Always \textbf{mirror-pad} $(p, q)$ by 16 pixels (\texttt{mode="reflect"}) before calling \texttt{np.fft.fft2}, then crop the padding back off!
+    \item \textbf{South Pole Shadow $I_0$ Distortion:} On \texttt{CY5/LUPEX} strips with $49\%$--$81\%$ deep shadows, computing flat-surface reflectance $I_0 = \operatorname{median}(I_{\text{valid}})$ falls inside dark shadows, exaggerating normalized gradients $(I - I_0)/I_0$ by $\sim 7$--$10\times$! Selecting $I_0$ strictly over \textbf{sunlit pixels} ($I_{\text{smooth}} > 0.055$, \texttt{sunlit\_shadow\_dn}) restores realistic polar mean slopes ($2.09^\circ$--$6.62^\circ$).
+  \end{enumerate}
+\end{pitfallbox}
+
+\section{Deriving Frankot--Chellappa via Calculus of Variations}
+
+As a physicist, you will appreciate that Frankot--Chellappa is not an ad-hoc computer vision trick---it is literally \textbf{Poisson's equation} from electrostatics! Consider the functional:
+\begin{equation}
+  J[z] = \iint_{\Omega} \Big[ (z_x - p)^2 + (z_y - q)^2 \Big]\,dx\,dy.
+\end{equation}
+Applying the 2D Euler--Lagrange equation $\frac{\partial \mathcal{L}}{\partial z} - \frac{\partial}{\partial x}\frac{\partial \mathcal{L}}{\partial z_x} - \frac{\partial}{\partial y}\frac{\partial \mathcal{L}}{\partial z_y} = 0$ yields:
+\begin{equation}
+  -\frac{\partial}{\partial x}\big[2(z_x - p)\big] - \frac{\partial}{\partial y}\big[2(z_y - q)\big] = 0
+  \;\implies\;
+  \underbrace{\nabla^2 z}_{\text{Laplacian}} = \underbrace{\frac{\partial p}{\partial x} + \frac{\partial q}{\partial y}}_{\text{Divergence } \nabla\cdot(p,q)}.
+\end{equation}
+Taking the 2D Fourier transform of both sides turns $\nabla^2 z \mapsto -(\omega_x^2 + \omega_y^2)\hat{Z}$ and $\nabla\cdot(p,q) \mapsto j\omega_x \hat{P} + j\omega_y \hat{Q}$. Dividing both sides by $-(\omega_x^2 + \omega_y^2)$ recovers the exact Frankot--Chellappa equation!
+
+\section{When Monocular SfS Succeeds---and Its Honest Limits}
+
+Understanding \emph{when} an algorithm fails is what makes a senior flight engineer:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Where SfS excels:} Resolving sub-meter micro-slopes ($0.25\text{ m/px}$ crater walls, boulder aprons, and ridges) at $20\times$ higher spatial resolution than ISRO's $5\text{ m/px}$ TMC-2 stereo DEM!
+  \item \textbf{Where SfS has fundamental limits:} (1) Inside pitch-black cast shadows ($I = 0$), brightness carries zero gradient information; (2) sudden albedo jumps (bright fresh impact rays next to dark mare basalt) can mimic a false slope; (3) absolute elevation offset ($\omega = 0$ DC mode) is unobservable. That is why fusing \textbf{TMC-2 DEM} (accurate low-frequency absolute elevation) with \textbf{OHRC SfS} (crisp high-frequency micro-topography) is the gold standard in lunar cartography!
+\end{itemize}
+
+\begin{checkbox}[60-Second Self-Check]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item Why do we set $\hat{Z}(0, 0) = 0$ in Frankot--Chellappa integration?
+    \item What physical assumption breaks if a bright white fresh crater ray cuts across a flat mare plain?
+  \end{enumerate}
+\end{checkbox}

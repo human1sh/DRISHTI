@@ -1,0 +1,105 @@
+\chapter{Lunar Cartography: Selenographic Coordinates \& Geometry CSVs}
+\label{ch:cartography}
+
+A hazard map in pixel coordinates \texttt{(row=4120, col=831)} is useless to a mission director at ISRO's ISTRAC control room in Bengaluru. A rover drives on a curved sphere of radius $R_{\text{Moon}} = 1737.4\text{ km}$, not a flat monitor. To connect our neural network to a real spacecraft, we must master \textbf{selenographic coordinates}, \textbf{polar projections}, and \textbf{tie-point georeferencing}.
+
+\section{Selenographic Latitude and Longitude}
+
+On the Moon, the coordinate system is called \textbf{IAU:30100 (Moon 2000 Selenographic)}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Latitude $\phi \in [-90^\circ, +90^\circ]$:} $0^\circ$ is the lunar equator; $-90^\circ$ is the South Pole (inside Shackleton crater's rim).
+  \item \textbf{East Longitude $\lambda \in [0^\circ, 360^\circ)$:} $0^\circ$ is the sub-Earth prime meridian pointing directly toward Earth; longitude increases eastward.
+\end{itemize}
+
+\begin{astrobox}[Your Astronomy Twin: Equatorial $(\alpha, \delta)$ \& WCS]
+  Selenographic $(\lambda, \phi)$ is identical to celestial $(\text{RA}, \text{Dec})$ on the sky sphere, except you are looking \emph{inward} at a solid ball instead of \emph{outward} at the stars. And ISRO's PRADAN gridded geometry CSV (\texttt{*\_g\_grd\_*.csv}) plays the exact same role as a FITS \textbf{World Coordinate System (WCS)} header with SIP distortion polynomials!
+\end{astrobox}
+
+\section{Why Equirectangular Maps Break at the South Pole}
+
+Near the equator, $1^\circ$ of longitude equals $\frac{\pi}{180} R_{\text{Moon}} \approx 30.32\text{ km}$. At latitude $\phi$, a circle of constant latitude shrinks by $\cos\phi$:
+\begin{equation}
+  \Delta s_{\text{lon}}(\phi) = R_{\text{Moon}} \cos(\phi)\,\Delta\lambda.
+\end{equation}
+At \textbf{Chandrayaan-4's Mons Mouton MM-4 ($\phi = -84.289^\circ$)}, $\cos(-84.289^\circ) \approx 0.0995$: one degree of longitude is only $3.02\text{ km}$ wide---ten times narrower than $1^\circ$ of latitude! At \textbf{Chandrayaan-5 / LUPEX ($\phi = -89.45^\circ$)}, $\cos(-89.45^\circ) \approx 0.0096$: one degree of longitude is just $291\text{ m}$ wide!
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[scale=0.95]
+    % Sphere cross-section
+    \draw[thick, PrimaryNavy] (0,0) circle (2.2cm);
+    \draw[dashed, Gray] (-2.6,0) -- (2.6,0) node[right, font=\footnotesize] {Equator ($\phi=0^\circ$)};
+    \draw[dashed, Gray] (0,-2.7) -- (0,2.6);
+    \fill[IsroSaffron] (0,-2.2) circle (2.5pt) node[below left, font=\footnotesize\bfseries] {South Pole ($-90^\circ$)};
+    % Tangent plane at South Pole
+    \draw[very thick, AccentTeal] (-3.2,-2.2) -- (3.2,-2.2) node[right, font=\footnotesize\bfseries] {Polar Stereographic Plane};
+    % North pole projection ray
+    \fill[PrimaryNavy] (0,2.2) circle (2.5pt) node[above right, font=\footnotesize] {North Pole};
+    \coordinate (P) at ({2.2*cos(-75)}, {2.2*sin(-75)});
+    \fill[ToyGreen] (P) circle (2.5pt) node[right, font=\footnotesize] {MM-4 ($\phi=-84.3^\circ$)};
+    % Projected point on plane y=-2.2
+    \draw[thick, dashed, ToyGreen] (0,2.2) -- (P) -- (0.61,-2.2);
+    \fill[ToyGreen] (0.61,-2.2) circle (2.5pt) node[below right, font=\footnotesize] {$P'$};
+  \end{tikzpicture}
+  \caption{South Polar Stereographic projection: rays from the North Pole project South Polar terrain onto a flat tangent plane at the South Pole with minimal distortion and preserved local angles (conformal).}
+\end{figure}
+
+\begin{plainbox}[In Plain English: Polar Stereographic Projection]
+  Because longitude lines crash together at the South Pole like spokes on a bicycle wheel, planetary cartographers project polar missions onto a flat sheet touching the South Pole (\textbf{Polar Stereographic}). On this sheet, craters stay circular, local angles (like solar azimuth!) are preserved, and every pixel has equal metric width in meters East and North.
+\end{plainbox}
+
+\subsection{Exact South Polar Stereographic Forward \& Inverse Equations}
+
+For a spherical Moon of radius $R = 1737.4\text{ km}$ with tangent plane at the South Pole ($\phi_0 = -90^\circ$) and central meridian $\lambda_0$, the exact stereographic map coordinates $(X, Y)$ in meters are:
+\begin{equation}
+  \rho(\phi) = 2 R \tan\!\left(\frac{\pi}{4} + \frac{\phi}{2}\right), \qquad
+  X = \rho(\phi)\sin(\lambda - \lambda_0), \qquad
+  Y = \rho(\phi)\cos(\lambda - \lambda_0).
+\end{equation}
+The local map scale factor $k(\phi) = \sec^2\!\left(\frac{\pi}{4} + \frac{\phi}{2}\right)$ equals $1.0000$ at the South Pole and just $1.0025$ at Chandrayaan-4 Mons Mouton ($\phi = -84.289^\circ$)---less than $0.25\%$ metric distortion across the entire polar cap! Inverting $(X, Y)$ back to selenographic $(\phi, \lambda)$ requires just two lines:
+\begin{equation}
+  \phi = 2\arctan\!\left(\frac{\sqrt{X^2 + Y^2}}{2R}\right) - \frac{\pi}{2}, \qquad
+  \lambda = \lambda_0 + \operatorname{atan2}(X, Y).
+\end{equation}
+
+\subsection{Polar Stereographic Grid Interpolation \& Sensor-Space Sun Jacobian}
+
+When \texttt{OHRCGeoreferencer} reads a PRADAN \texttt{*\_g\_grd\_*.csv} table (\texttt{Scan, Pixel, Latitude, Longitude}, sampled cleanly every 100 scans $\times$ 100 pixels), interpolating raw $(\phi, \lambda)$ directly fails near the South Pole whenever a strip crosses the $0^\circ / 360^\circ$ prime meridian! Instead, \texttt{src/data/georef.py} projects every PRADAN tie-point into continuous \textbf{South Polar Stereographic $(X, Y)$} via \texttt{latlon\_to\_south\_polar\_stereo()}, runs $O(1)$ separable bilinear interpolation (\texttt{scipy.interpolate.RegularGridInterpolator}) across the \texttt{(Scan, Pixel)} lattice, and inverse-projects back to smooth IAU:30100 $(\phi, \lambda)$.
+
+Even more importantly, polar spacecraft fly in descending or ascending tracks at arbitrary headings relative to lunar North. Therefore, compass solar azimuth $\psi$ CW from North \emph{cannot} be applied blindly in image $(c, r)$ axes: \texttt{compute\_sensor\_sun\_vectors()} in \texttt{src/data/ingest.py} computes the $2\times 2$ local Jacobian $J = \partial(X, Y)/\partial(c, r)$ from \texttt{g\_grd} and transforms $\mathbf{u}_{\text{sun}}^{\text{SPS}}$ via $J^{-1}$ into exact sensor-frame shadow vectors (e.g., mapping nearly identical compass azimuths $152.4^\circ$ in 2021 and $149.8^\circ$ in 2025 to opposite sensor vectors $(+0.98, +0.19)$ vs.\ $(-0.96, -0.27)$!). Similarly, \texttt{SensorCoRegisteredDEM} maps multiple $10\text{ m/px}$ South Polar TMC-2 GeoTIFFs into OHRC sensor space via $(r,c) \to (\phi,\lambda) \to (X,Y)$, filling $53\%$--$61\%$ PSR stereo voids with Frankot--Chellappa SfS.
+
+\section{Mapping Pixels to Selenographic Lat/Lon with PRADAN Geometry CSVs}
+
+Raw calibrated OHRC strips are stored in sensor scanline/pixel geometry, accompanied by a gridded tie-point table in \texttt{geometry/calibrated/.../*\_g\_grd\_*.csv} with columns \texttt{Longitude, Latitude, Pixel, Scan}. \texttt{OHRCGeoreferencer} uses Polar Stereographic \texttt{RegularGridInterpolator} on regular PRADAN CSVs, \texttt{LinearNDInterpolator} on irregular tie-points, and bilinear corner fallback from the PDS4 XML when the CSV is absent.
+
+\begin{toybox}[Work It Out By Hand: Bilinear Corner Georeferencing]
+  Suppose a $100 \times 100$ OHRC patch has XML corners:
+  \[
+    \text{UL} = (-84.20^\circ, 32.70^\circ), \qquad \text{LR} = (-84.40^\circ, 32.90^\circ).
+  \]
+  Where is pixel $(r=50, c=50)$? The fractional coordinates are $f_y = 50/99 \approx 0.505$, $f_x = 50/99 \approx 0.505$:
+  \[
+    \phi \approx -84.20 + 0.505(-84.40 - (-84.20)) = -84.301^\circ, \quad
+    \lambda \approx 32.70 + 0.505(32.90 - 32.70) = 32.801^\circ.
+  \]
+  That lands right beside \textbf{Chandrayaan-4 Mons Mouton MM-4} ($-84.289^\circ\text{ S}, 32.808^\circ\text{ E}$)!
+\end{toybox}
+
+\section{Automatic Mission-Site Tagging \& GeoJSON Deliverables}
+
+Notice how \texttt{classify\_mission\_target()} in \texttt{src/data/ingest.py} handles polar longitude convergence: near the pole ($|\phi| \ge 87.5^\circ$, e.g., CY5/LUPEX), two points $100^\circ$ apart in longitude can be just $15\text{ km}$ apart! Therefore, distance on the sphere must weight longitude difference by $\cos\phi$:
+\begin{equation}
+  d_{\text{deg}} \approx \sqrt{(\phi_1 - \phi_2)^2 + \big[\Delta\lambda_{\text{wrap}} \cos(\phi_2)\big]^2}.
+\end{equation}
+Once safe landing pads and A* routes are planned, \texttt{export\_mission\_geojson()} writes standard \textbf{GeoJSON FeatureCollections} (\texttt{Point} for $24\text{ m}$ pads, \texttt{LineString} for rover traverses) directly loadable in QGIS, JMARS, or ISRO's internal GIS viewers.
+
+\begin{pitfallbox}[Watch Out! GeoJSON Coordinate Order Is \texttt{[Lon, Lat]}]
+  In math and geodesy we say ``latitude, longitude'' $(\phi, \lambda)$. In the RFC 7946 GeoJSON specification, coordinates are strictly \texttt{[longitude, latitude]} $(x, y)$! Swapping them flips your Chandrayaan-4 rover off the South Pole into the lunar equator!
+\end{pitfallbox}
+
+\begin{checkbox}[60-Second Self-Check]
+  \begin{enumerate}[leftmargin=1.5em]
+    \item At Mons Mouton ($\phi = -84.289^\circ$), roughly how many kilometers wide is $1^\circ$ of lunar longitude compared to $1^\circ$ of lunar latitude?
+    \item In what order must coordinates appear inside a GeoJSON \texttt{LineString}?
+  \end{enumerate}
+\end{checkbox}

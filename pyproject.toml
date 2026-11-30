@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drishti"
+version = "1.0.0"
+description = "100% Indian Lunar Data: ISRO Chandrayaan-2 OHRC Lunar Hazard CV & Physics-Aware Safe Rover Route Planning"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Himanshu Abhay Bhisikar", email = "himanshubhisikar@gmail.com" },
+]
+keywords = [
+    "lunar-navigation",
+    "isro",
+    "chandrayaan-2",
+    "chandrayaan-4",
+    "chandrayaan-5",
+    "ohrc",
+    "tmc-2",
+    "computer-vision",
+    "hazard-detection",
+    "path-planning",
+    "astar",
+    "onnx",
+    "pds4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

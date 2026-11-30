@@ -1,0 +1,67 @@
+\chapter{Lunar Radiative Transfer, Solar Ephemeris, and Lommel--Seeliger Photometry}
+\label{ch:photometry_theory}
+
+\section{Spherical Ephemeris Solar Azimuth and Image-Plane Illumination Vectors}
+
+Let the lunar target site lie at $(\phi_1, \lambda_1)$ and the sub-solar point (where the Sun is at zenith) lie at $(\phi_s, \lambda_s)$ at the OHRC acquisition UTC epoch. Applying the spherical law of cosines and sines to the spherical triangle formed by the lunar North Pole $N$, the site $P_1$, and the sub-solar point $S$ yields the exact solar incidence angle $i$ and compass azimuth $\psi$ clockwise from North:
+\begin{align}
+  \cos i &= \sin\phi_1 \sin\phi_s + \cos\phi_1 \cos\phi_s \cos(\lambda_s - \lambda_1), \label{eq:sph_inc} \\
+  \psi &= \operatorname{atan2}\!\Big(\sin(\lambda_s - \lambda_1)\cos\phi_s,\; \cos\phi_1\sin\phi_s - \sin\phi_1\cos\phi_s\cos(\lambda_s - \lambda_1)\Big) \bmod 360^\circ. \label{eq:sph_az}
+\end{align}
+Projecting $\psi$ onto a North-up image grid ($+\hat{\mathbf{e}}_x = \text{East}$, $+\hat{\mathbf{e}}_y = \text{South}$) gives the orthonormal illumination basis used throughout \texttt{5\_DRISHTI}:
+\begin{equation}
+  \mathbf{u}_{\text{sun}} = \begin{pmatrix} \sin\psi \\ -\cos\psi \end{pmatrix}, \qquad
+  \mathbf{u}_{\text{sh}} = -\mathbf{u}_{\text{sun}}, \qquad
+  \mathbf{u}_{\perp} = \begin{pmatrix} \cos\psi \\ \sin\psi \end{pmatrix}.
+\end{equation}
+On a flat horizontal plane, an obstacle of vertical height $h$ casts a geometric shadow of length $L = h\tan(i)$ along $\mathbf{u}_{\text{sh}}$.
+
+\section{First-Principles Derivation of the Lommel--Seeliger Photometric Law}
+
+Why do Lambertian models ($I \propto \cos i$) fail systematically on lunar orbital imagery? Because lunar regolith is a dark ($\varpi_0 \ll 1$), optically thick, particulate medium where light penetrates finite optical depth $\tau$ before single-scattering back toward the orbiter.
+
+\begin{derivebox}[First-Principles Derivation: Lommel--Seeliger from Radiative Transfer]
+Consider a plane-parallel, semi-infinite regolith layer with single-scattering albedo $\varpi_0 \ll 1$ illuminated by collimated solar flux $F_\odot$ at incidence cosine $\mu_0 = \cos i$ and observed at emission cosine $\mu = \cos e$.
+\begin{enumerate}[leftmargin=1.4em]
+  \item \textbf{Attenuation of Incoming Solar Beam:} At vertical optical depth $\tau$, the direct solar flux attenuates exponentially along slant path $\tau / \mu_0$:
+  \[
+    F(\tau) = F_\odot\, e^{-\tau / \mu_0}.
+  \]
+  \item \textbf{Single-Scattering Source Function:} Neglecting multiple scattering (valid for dark lunar regolith where $\varpi_0^2 \ll \varpi_0$), an infinitesimal slab $d\tau$ scatters isotropic radiance into solid angle $4\pi$:
+  \[
+    S(\tau) = \frac{\varpi_0}{4\pi} F_\odot\, e^{-\tau / \mu_0}.
+  \]
+  \item \textbf{Emergent Radiance Integral:} Integrating the attenuated emission along the emergent slant path $\tau / \mu$ from $\tau = 0$ to $\infty$ yields:
+  \begin{equation}
+    I(i, e) = \int_{0}^{\infty} S(\tau)\, e^{-\tau / \mu}\, \frac{d\tau}{\mu}
+    = \frac{\varpi_0 F_\odot}{4\pi \mu} \int_{0}^{\infty} \exp\!\left[-\tau\left(\frac{1}{\mu_0} + \frac{1}{\mu}\right)\right] d\tau
+    = \frac{\varpi_0 F_\odot}{4\pi} \cdot \underbrace{\frac{\mu_0}{\mu_0 + \mu}}_{R_{\text{LS}}(i, e)}.
+    \label{eq:lommel_seeliger_deriv}
+  \end{equation}
+\end{enumerate}
+\end{derivebox}
+
+\begin{proposition}[Zero Limb-Darkening at Zero Phase Angle]
+At opposition ($g = 0^\circ$, Full Moon), $i = e \implies \mu_0 = \mu$ everywhere on the lunar hemisphere. Substituting into~\eqref{eq:lommel_seeliger_deriv} gives $R_{\text{LS}}(i, i) = \frac{\mu_0}{2\mu_0} = \frac{1}{2}$ independent of $i$---explaining mathematically why the Full Moon exhibits a flat disk brightness profile right out to the limb, in stark contrast to a Lambertian sphere ($\propto \cos i \to 0$).
+\end{proposition}
+
+\section{Hapke Extension and Cross-Orbit Photometric Normalization}
+
+Hapke's full bidirectional reflectance distribution function (BRDF) augments~\eqref{eq:lommel_seeliger_deriv} with a single-particle phase function $P(g)$, opposition surge $B(g)$ (combining shadow-hiding SHOE and coherent backscatter CBOE), and Chandrasekhar's multiple-scattering $H$-functions:
+\begin{equation}
+  r(i, e, g) = \frac{\varpi_0}{4\pi} \frac{\mu_0}{\mu_0 + \mu} \Bigl[\bigl(1 + B(g)\bigr) P(g) + H(\mu_0) H(\mu) - 1\Bigr].
+\end{equation}
+At high South Polar phase angles ($g \in [70^\circ, 95^\circ]$) typical of Chandrayaan-2 OHRC strips over MM-4 and Shackleton Ridge, $B(g) \to 0$ and the dominant geometric attenuation across orbits is governed by $R_{\text{LS}}(i, e)$.
+
+In \texttt{normalize\_lommel\_seeliger()} (\texttt{src/physics/photometry.py}), every OHRC strip is normalized to canonical viewing geometry $(i_{\text{ref}} = 30^\circ, e_{\text{ref}} = 0^\circ)$ via the noise-guarded multiplicative gain:
+\begin{equation}
+  I_{\text{norm}}(x, y) = \operatorname{clip}\!\left(I(x, y) \cdot \min\!\left(\frac{R_{\text{LS}}(30^\circ, 0^\circ)}{R_{\text{LS}}(i, e)},\; G_{\max}\right),\; 0,\; 1\right), \qquad G_{\max} = 4.0.
+\end{equation}
+
+\begin{workedbox}[Worked DRISHTI Calculation: Cross-Orbit Gain Cap Analysis]
+For a nadir OHRC strip ($e = 0^\circ, \mu = 1$):
+\begin{itemize}[leftmargin=1.4em]
+  \item At $i = 74^\circ$ (CY3 Statio Shiv Shakti): $R_{\text{LS}} = \frac{0.2756}{1.2756} = 0.2161 \implies G = \frac{0.4641}{0.2161} = 2.15\times$ (uncapped).
+  \item At $i = 84^\circ$ (CY4 MM-4 low-sun): $R_{\text{LS}} = \frac{0.1045}{1.1045} = 0.0946 \implies G_{\text{raw}} = 4.90\times$, softly capped at $G_{\max} = 4.0\times$ to bound CCD read-noise variance amplification by $G_{\max}^2 = 16\times$.
+\end{itemize}
+\end{workedbox}

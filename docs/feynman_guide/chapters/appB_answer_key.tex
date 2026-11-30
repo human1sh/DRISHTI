@@ -1,0 +1,88 @@
+\chapter{Complete Answer Key to Every 60-Second Self-Check}
+\label{app:answers}
+
+\begin{description}[leftmargin=1.5em, style=nextline]
+  \item[Chapter~\ref{ch:roadmap} (Roadmap \& Glossary)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item $L = h \tan(i) = 0.8 \times \tan(80^\circ) = 0.8 \times 5.671 \approx \mathbf{4.54\text{ m}}$.
+      \item Adjacent tiles share spatial autocorrelation (the same craters, ridges, and shadows), causing severe spatial data leakage and artificially inflated test metrics.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:ohrc_pds4} (OHRC \& PDS4)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item $12{,}000 \times 0.25\text{ m} = 3.0\text{ km}$ wide by $80{,}000 \times 0.25\text{ m} = 20.0\text{ km}$ long ($\mathbf{3\text{ km}\times 20\text{ km}}$).
+      \item A full strip is $> 1\text{ GB}$ raw ($> 4\text{ GB}$ in \texttt{float32}); \texttt{np.memmap} reads only the tiny disk pages needed for each $256\times 256$ tile, keeping RAM bounded under $\sim 50\text{ MB}$.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:cartography} (Lunar Cartography)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item $1^\circ$ of latitude is always $\approx 30.32\text{ km}$; $1^\circ$ of longitude at $-84.289^\circ$ is $30.32 \times \cos(84.289^\circ) \approx \mathbf{3.02\text{ km}}$ ($10\times$ narrower).
+      \item Strictly \texttt{[longitude, latitude]} per RFC 7946.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:photometry} (Lunar Photometry)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item Cast shadows point opposite the Sun ($\psi + 180^\circ = 150^\circ$), i.e., toward the \textbf{SSE (lower-right)} quadrant.
+      \item Porous regolith obeys the Lommel--Seeliger disk function $\frac{\cos i}{\cos i + \cos e}$; at Full Moon ($i \approx e$), $\frac{\cos i}{2\cos i} = \frac{1}{2}$ everywhere across the disk, canceling limb darkening!
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:sfs} (Frankot--Chellappa SfS)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item At $(\omega_x, \omega_y) = (0, 0)$, the denominator $\omega_x^2 + \omega_y^2 = 0$; physically, surface slopes determine elevation only up to an arbitrary additive constant (DC offset).
+      \item Shape-from-Shading assumes uniform surface albedo $I_0$; a bright fresh ejecta ray violates constant albedo and can be misread as a sunward-tilted slope.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:classical_cv} (Classical Hazard CV)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item Polarity inverts: craters look like boulders and boulders look like craters!
+      \item To prevent long, bright sunlit crater rims from being misclassified as giant boulders.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:splits} (Reference Truth \& Spatial Splits)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item $\texttt{stride} \ge \texttt{tile\_size}$.
+      \item So that train, val, and test each receive a balanced mix of flat plateaus and hazard-dense cratered terrain instead of an all-flat test split.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:unet} (Compact Hazard U-Net)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item Bilinear upsampling avoids the checkerboard artifacts produced by uneven stride overlap in \texttt{ConvTranspose2d} and uses zero extra parameters.
+      \item No! Both gradient channels are computed purely from the monocular optical OHRC image and PDS4 solar azimuth---zero DEM information is used.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:losses} (Imbalance \& Calibration)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item Flipping the image without flipping $\mathbf{u}_{\text{sun}}$ reverses the Dark$\to$Bright crater polarity into Bright$\to$Dark boulder polarity.
+      \item Move $\tau$ \textbf{upward} (e.g., from $0.50 \to 0.65$) on the validation split to recover precision and undo the $+\ln(w)$ logit shift.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:metrics} (Perception Metrics)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item $\text{F1} = \frac{120}{120+20+20} = \mathbf{0.75}$, $\text{IoU} = \frac{60}{60+20+20} = \mathbf{0.60}$.
+      \item Because Stage 2 A* weights route risk directly by continuous $p_{\text{hazard}}$; miscalibrated (overconfident) probabilities cause unnecessary detours and battery waste.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:slz} (Safe Landing Zones)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item A single steep rock or rim under one lander footpad can tip the lander even if the mean slope across the $24\text{ m}$ square is gentle.
+      \item $24\text{ m} / 4.0\text{ m/cell} = \mathbf{6\text{ cells}}$ ($6\times 6$ window).
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:terramechanics} (Traversability \& Terramechanics)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item To maintain a physical $8\text{ m}$ ($2$-cell) clearance buffer around cliffs so rover wheel width, navigation drift, and regolith slip never push the vehicle over a $>15^\circ$ rim.
+      \item Linearly with mass: $350 / 26 \approx \mathbf{13.46\times}$ more mechanical energy.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:astar} (A* \& Path Smoothing)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item $f(n) = g(n)$, so A* reduces identically to \textbf{Dijkstra's algorithm}.
+      \item Without collision checking, pulling a waypoint toward the chord between neighbors could pull the smoothed curve inside a $>15^\circ$ crater rim.
+    \end{enumerate}
+
+  \item[Chapter~\ref{ch:onnx} (ONNX \& Quantization)]
+    \begin{enumerate}[leftmargin=1.5em]
+      \item During inference, BatchNorm uses fixed running mean/variance, making it a pure linear scale-and-shift that folds algebraically into the preceding convolution's weights and bias.
+      \item Both $\text{F1}_{\text{FP32}} - \text{F1}_{\text{INT8}} \le 0.02$ and $\text{IoU}_{\text{FP32}} - \text{IoU}_{\text{INT8}} \le 0.02$ on held-out spatial test blocks.
+    \end{enumerate}
+\end{description}
