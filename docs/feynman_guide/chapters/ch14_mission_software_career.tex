@@ -7,20 +7,34 @@ Brilliant physics hidden inside a messy, undocumented Jupyter notebook never fli
 
 Look at how \texttt{5\_DRISHTI} is structured---the exact same pattern you built in \texttt{4\_VISTAR}:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Single Source of Truth (\texttt{configs/default.yaml}):} Every physical constant ($15^\circ$ tip-over limit, $0.25\text{ m/px}$ scale, CY4/CY5 bounding boxes, random seed `42`) lives in one version-controlled YAML file---never hardcoded inside loops.
+  \item \textbf{Single Source of Truth (\texttt{configs/default.yaml}):} Every physical constant ($15^\circ$ tip-over limit, $0.25\text{ m/px}$ scale, CY4/CY5/CY3 bounding boxes, \texttt{max\_acquisition\_date: "2024-03-31"}, random seed \texttt{42}) lives in one version-controlled YAML file---never hardcoded inside loops.
   \item \textbf{Modular Separation of Concerns (\texttt{src/}):} Physics (\texttt{src/physics/}), data ingestion (\texttt{src/data/}), perception (\texttt{src/models/}), autonomy (\texttt{src/planning/}), evaluation (\texttt{src/eval/}), and deployment (\texttt{src/deploy/}) are decoupled modules with crisp contracts.
   \item \textbf{Bounded-Memory Streaming (\texttt{np.memmap}):} Real planetary archives are terabytes. Streaming tile-by-tile directly from memory-mapped PDS4 rasters into downsampled planning grids keeps RAM constant whether you process one strip or the entire Moon.
-  \item \textbf{Automated Verification (\texttt{tests/} + GitHub Actions CI):} Every physical invariant---spherical solar azimuth, Frankot--Chellappa FFT recovery ($r > 0.99$), PRADAN CSV georeferencing, $24\text{ m}\times 24\text{ m}$ SLZ exclusion, A* detour safety, and PyTorch-to-ONNX numerical parity ($< 10^{-4}$)---is checked automatically on every commit.
-  \item \textbf{Honest Reporting:} Never hide limitations (such as monocular photoclinometry albedo ambiguity or x86 dynamic INT8 overhead). In aerospace, hiding a known failure mode costs missions; documenting it builds trust.
+  \item \textbf{Automated Verification (\texttt{tests/} + GitHub Actions CI):} Every physical invariant---spherical solar azimuth, Frankot--Chellappa FFT recovery ($r > 0.99$), SFD power-law slope recovery, PRADAN CSV georeferencing, $24\text{ m}\times 24\text{ m}$ SLZ exclusion, A* detour safety, and PyTorch-to-ONNX numerical parity ($< 10^{-4}$)---is checked automatically across $18$ pytest cases on every commit.
+  \item \textbf{Honest Reporting:} Never hide limitations (such as monocular photoclinometry albedo ambiguity, pseudo-label supervision noise vs.\ physical \texttt{TMC-2 + SfS} craters, or x86 dynamic INT8 overhead). In aerospace, hiding a known failure mode costs missions; documenting it builds trust.
 \end{enumerate}
+
+\begin{lstlisting}[language=Python, caption={Deterministic CLI pipeline orchestrator (\texttt{main.py})}]
+def cmd_all(cfg: dict[str, Any]) -> None:
+    cmd_ingest(cfg)
+    cmd_audit(cfg)
+    cmd_prepare(cfg)
+    cmd_sfd(cfg)
+    cmd_baseline(cfg)
+    cmd_train(cfg)
+    cmd_evaluate(cfg)
+    cmd_plan(cfg)
+    cmd_onnx(cfg)
+    cmd_figures(cfg)
+\end{lstlisting}
 
 \section{A Concrete Roadmap to Real Space Mission Involvement}
 
-You have already built the exact bridge aerospace teams look for: \textbf{Astrophysics Physics + Computer Vision + Autonomous Robotics + Production Python/C++ Edge AI}. Here is how to turn \texttt{5\_DRISHTI} into a genuine stepping stone onto a real mission team:
+You have already built the exact bridge space-science and flight-software teams look for: \textbf{Astrophysics \& Scientific Computing + Radiative Transfer / Geodesy + Autonomous Planning + Production Python/C++ Edge AI}. Here is how to turn \texttt{5\_DRISHTI} into a genuine stepping stone onto a real mission team:
 
 \begin{plainbox}[Your 4-Step Action Plan Toward a Real Space Mission]
   \begin{enumerate}[leftmargin=1.5em]
-    \item \textbf{Run \texttt{5\_DRISHTI} on Real PRADAN CY4 \& CY5 OHRC Strips:} Log into \texttt{chmapbrowse.issdc.gov.in}, pull 2--3 real calibrated \texttt{ch2\_ohr\_ncp\_*.zip} strips over \textbf{Mons Mouton MM-4} and \textbf{Shackleton--de Gerlache Ridge}, run \texttt{python3 main.py all}, and publish the real selenographic GeoJSON hazard maps and safe rover routes in your repo.
+    \item \textbf{Run \texttt{5\_DRISHTI} on Real PRADAN Pre-April 2024 OHRC Strips:} Log into \texttt{chmapbrowse.issdc.gov.in}, pull real calibrated \texttt{ch2\_ohr\_ncp\_*.zip} strips over \textbf{Shackleton--de Gerlache Ridge (\texttt{CY5\_LUPEX\_SDR})} and optional reference \textbf{Mons Mouton MM-4}, run \texttt{python3 main.py all}, and publish the real selenographic GeoJSON hazard maps, SFD power-law diagnostics, and failsafe rover routes in your repo.
     \item \textbf{Contribute to Open Planetary Flight Tools:} NASA's \textbf{Ames Stereo Pipeline (ASP)}, USGS \textbf{ISIS3}, and \textbf{PDAL/GDAL} planetary drivers are open source. Even 2--3 clean PRs fixing Chandrayaan-2 OHRC/TMC-2 PDS4 handling put your name directly in front of JPL, USGS, and ISRO planetary cartographers.
     \item \textbf{Target Indian \& Global Space Autonomy Roles:}
       \begin{itemize}[leftmargin=1.2em]

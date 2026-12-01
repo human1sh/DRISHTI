@@ -25,6 +25,24 @@ We fuse two physically distinct modalities:
   The 3D TMC-2 DEM is used \textbf{only} to build the reference crater truth (and Stage 2 slope). Neither the classical baseline nor the Compact Hazard U-Net is ever allowed to see the DEM as an input feature! At inference time, both models must infer 3D crater bowls strictly from monocular 2D OHRC brightness and solar gradients.
 \end{plainbox}
 
+\begin{lstlisting}[language=Python, caption={Multi-cue physical reference labeling fusing TMC-2 DEM TPI and sunlit-$I_0$ SfS (\texttt{src/data/labeling.py})}]
+z_sfs, sfs_slope = reconstruct_sfs_dem_and_slope(
+    ortho, solar, smooth_sigma=1.5, sunlit_shadow_dn=shadow_thresh
+)
+radius_px = max(4.0, min(64.0, float(lcfg["crater_tpi_radius_m"]) / max(scale_m, 0.1)))
+sfs_tpi = z_sfs - gaussian_filter(z_sfs, sigma=radius_px)
+crater_sfs = (sfs_tpi <= -0.9) | ((sfs_tpi <= -0.4) & (sfs_slope >= float(lcfg["crater_slope_min_deg"])))
+
+if dtm is not None and (dtm_valid is None or float(np.mean(dtm_valid)) > 0.10):
+    dtm_bg = gaussian_filter(dtm.astype(np.float32), sigma=radius_px)
+    tpi = dtm.astype(np.float32) - dtm_bg
+    slope_deg = compute_terrain_slope_deg(dtm, scale_m, smooth_sigma=1.5)
+    crater_dtm = (tpi <= float(lcfg["crater_tpi_depth_m"])) | (
+        (tpi <= -0.6) & (slope_deg >= float(lcfg["crater_slope_min_deg"]))
+    )
+    crater_raw = np.where(dtm_valid, crater_dtm | crater_sfs, crater_sfs | crater_pair) if dtm_valid is not None else (crater_dtm | crater_sfs)
+\end{lstlisting}
+
 \section{Why Random Tile Splits Are a Fatal Trap}
 
 Imagine slicing a lunar strip into $256\times 256$ tiles and randomly assigning 70\% to training and 30\% to testing. Because craters, ejecta blankets, and regolith textures span hundreds of meters:
@@ -81,9 +99,53 @@ Result: every split sees the full spectrum of flat plateaus, moderately cratered
   In extragalactic surveys (SDSS, LSST, ASTROSAT), you never split galaxies from the same rich Abell cluster across train and test---you hold out entire \textbf{HEALPix sky tiles} so your classifier is tested on truly independent cosmic variance! Macro-block splitting is HEALPix splitting on the Moon.
 \end{astrobox}
 
+\begin{lstlisting}[language=Python, caption={Hazard-mass-stratified contiguous macro-block splitting (\texttt{src/data/splits.py})}]
+block_hazard_mass[block_id] += (
+    class_fracs["crater"] + 5.0 * class_fracs["boulder"] + class_fracs["deep_shadow"]
+)
+sorted_blocks = sorted(range(num_blocks), key=lambda b: block_hazard_mass[b])
+n_test = max(1, round(num_blocks * float(cfg["splits"]["test_ratio"])))
+n_val = max(1, round(num_blocks * float(cfg["splits"]["val_ratio"])))
+test_idx = np.linspace(1, max(1, num_blocks - 2), n_test, dtype=int).tolist()
+test_blocks = {sorted_blocks[i] for i in test_idx}
+rem_blocks = [b for b in sorted_blocks if b not in test_blocks]
+val_idx = np.linspace(0, max(0, len(rem_blocks) - 1), n_val, dtype=int).tolist()
+val_blocks = {rem_blocks[i] for i in val_idx}
+\end{lstlisting}
+
+\section{Planetary Geology Sanity Check: Crater CSFD \& Boulder SFD Power Laws}
+
+Beyond pixel-wise metrics, how do planetary geologists verify that automated crater and boulder inventories behave like real physical surfaces rather than imaging noise? They measure the cumulative \textbf{Size-Frequency Distribution (CSFD / SFD)} over physical component diameters $D = 2\sqrt{A/\pi}$ (in meters) across surveyed area $A_{\text{survey}}$ ($\text{km}^2$):
+\begin{equation}
+  N(>D) = K\,D^{-\alpha} \quad \Longleftrightarrow \quad \log_{10} N(>D) = \log_{10} K - \alpha \log_{10} D.
+\end{equation}
+In \texttt{src/physics/sfd.py}, \texttt{compute\_manifest\_sfd()} extracts connected crater/boulder components from all $334$ prepared tiles ($1.44923\text{ km}^2$) across our $4$ pre-April 2024 \texttt{CY5\_LUPEX\_SDR} strips and fits linear log-log slopes across the central $[P_{10}, P_{95}]$ diameter band:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Rocks / Boulders ($6{,}634$ objects, $D \in [0.542, 3.328]\text{ m}$):} yields power-law exponent $\mathbf{\alpha = 2.930}$ ($\mathbf{R^2 = 0.9683}$), matching canonical impact-fragmented lunar boulder distributions ($\alpha \approx 3.0$--$3.5$)!
+  \item \textbf{Craters ($506$ objects, $D \in [2.422, 72.718]\text{ m}$):} yields $\mathbf{\alpha = 1.044}$ ($\mathbf{R^2 = 0.9904}$), reflecting sub-pixel completeness roll-off combined with highland saturation across kilometer swaths.
+\end{itemize}
+
+\begin{lstlisting}[language=Python, caption={Cumulative planetary SFD extraction and log-log power-law fit (\texttt{src/physics/sfd.py})}]
+def extract_equivalent_diameters_m(mask: np.ndarray, pixel_scale_m: float) -> np.ndarray:
+    labeled, num = label(mask > 0)
+    if num == 0:
+        return np.empty(0, dtype=np.float64)
+    counts = np.bincount(labeled.ravel())[1:]
+    areas_m2 = counts.astype(np.float64) * (float(pixel_scale_m) ** 2)
+    return 2.0 * np.sqrt(areas_m2 / math.pi)
+
+# Inside compute_sfd_power_law(): fit N(>D) = K * D^(-alpha) over [P10, P95]
+d_lo = max(float(np.percentile(d, 10)), float(d.min()))
+d_hi = max(float(np.percentile(d, 95)), d_lo * 1.25)
+edges = np.geomspace(d_lo, min(d_hi, float(d.max()) * 0.99), num=num_bins)
+slope, intercept = np.polyfit(np.asarray(xs), np.asarray(ys), 1)
+alpha = round(float(-slope), 3)
+\end{lstlisting}
+
 \begin{checkbox}[60-Second Self-Check]
   \begin{enumerate}[leftmargin=1.5em]
     \item What condition on \texttt{stride} and \texttt{tile\_size} guarantees zero pixel overlap between adjacent tiles?
     \item Why do we stratify macro-blocks by hazard mass before choosing \texttt{val} and \texttt{test} blocks?
+    \item Why does fitting cumulative SFD between the 10th and 95th diameter percentiles give a cleaner power-law exponent $\alpha$ than fitting all diameters blindly?
   \end{enumerate}
 \end{checkbox}

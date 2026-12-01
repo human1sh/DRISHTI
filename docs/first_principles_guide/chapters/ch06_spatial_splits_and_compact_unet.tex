@@ -55,7 +55,7 @@ Under any orbital change in solar azimuth $\psi \mapsto \psi'$, the second chann
 \begin{workedbox}[Worked DRISHTI Architecture Audit: \texttt{CompactHazardUNet}]
 With \texttt{base\_channels = 16}, 3 encoder pooling stages ($16 \to 32 \to 64 \to 128$), bilinear upsampling + skip concatenation, BatchNorm, and SiLU activations ($\text{SiLU}(x) = x\,\sigma(x)$, preserving negative gradient polarity without ReLU dead neurons):
 \begin{itemize}[leftmargin=1.4em]
-  \item \textbf{Total parameters:} exactly \textbf{$64{,}707$} ($\approx 185\text{ KB}$ in ONNX FP32).
+  \item \textbf{Total parameters:} exactly \textbf{$64{,}707$} ($425.4\text{ KB}$ monolithic ONNX FP32; $217.8\text{ KB}$ INT8).
   \item \textbf{Effective bottleneck receptive field:} $68\times 68\text{ px}$ ($17\text{ m}$ at $0.25\text{ m/px}$ OHRC; $68\text{ m}$ at $1\text{ m/px}$), wide enough to span complete crater bowls while skip connections preserve $0.5\text{ m}$ boulder boundaries.
 \end{itemize}
 \end{workedbox}

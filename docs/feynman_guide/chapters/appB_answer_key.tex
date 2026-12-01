@@ -42,6 +42,7 @@
     \begin{enumerate}[leftmargin=1.5em]
       \item $\texttt{stride} \ge \texttt{tile\_size}$.
       \item So that train, val, and test each receive a balanced mix of flat plateaus and hazard-dense cratered terrain instead of an all-flat test split.
+      \item The smallest $10\%$ of diameters suffer sub-pixel truncation roll-off, while the largest $5\%$ contain sparse few-object tail noise; restricting the log-log regression to $[P_{10}, P_{95}]$ isolates the physical power-law fragmentation regime ($\alpha \approx 2.93$ for boulders).
     \end{enumerate}
 
   \item[Chapter~\ref{ch:unet} (Compact Hazard U-Net)]

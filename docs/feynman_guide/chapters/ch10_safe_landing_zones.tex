@@ -41,11 +41,40 @@ and the strip's overall \textbf{Hazard Factor} (directly analogous to ISRO SAC's
 \begin{equation}
   \text{Hazard Factor (\%)} = 100 \times \left(1 - \frac{\text{Number of Safe } 24\text{ m Grids}}{\text{Total Valid } 24\text{ m Grids}}\right).
 \end{equation}
-Finally, greedy \textbf{2D Non-Maximum Suppression (NMS)} with minimum separation $d_{\min} = 60\text{ m}$ picks the top-$K$ distinct landing pads, exports them to selenographic GeoJSON, and hands Pad \#1 directly to Stage 2 A* as the rover's landing start point!
+Finally, greedy \textbf{2D Non-Maximum Suppression (NMS)} with minimum separation $d_{\min} = 60\text{ m}$ picks the top-$K$ distinct landing pads, exports them to selenographic GeoJSON, and hands Pad \#1 directly to Stage 2 A* as the rover's landing start point! On our 4 strictly pre-April 2024 \texttt{CY5\_LUPEX\_SDR} polar orbits ($48.5\%$--$81.0\%$ grazing shadow cover), safe $24\text{ m}\times 24\text{ m}$ touchdown corridors occupy $0.004\%$--$3.125\%$ of strip area---demonstrating why automated minimax SLZ screening is essential in polar shadows.
 
 \begin{plainbox}[In Plain English: Fast $O(N)$ Implementation via \texttt{maximum\_filter}]
   Checking every $6\times 6$ window with nested Python loops over a huge OHRC strip would take minutes. Instead, \texttt{scipy.ndimage.maximum\_filter(slope\_grid, size=6)} computes the exact sliding maximum across a $512\times 5{,}000$ strip in under $20\text{ milliseconds}$ in C!
 \end{plainbox}
+
+\begin{lstlisting}[language=Python, caption={Vectorized ISRO SAC $24\text{ m}\times 24\text{ m}$ SLZ minimax scoring and 2D NMS (\texttt{src/planning/landing\_site.py})}]
+win_cells = max(1, int(round(pad_size_m / max(cell_m, 1e-6))))
+pad_max_slope = maximum_filter(slope_grid, size=win_cells, mode="nearest")
+pad_max_hazard = maximum_filter(hazard_grid, size=win_cells, mode="nearest")
+pad_shadow_frac = uniform_filter((shadow_grid >= 0.5).astype(np.float32), size=win_cells, mode="nearest")
+pad_has_impassable = maximum_filter(impassable.astype(np.uint8), size=win_cells, mode="nearest") > 0
+
+is_safe = (
+    (~pad_has_impassable)
+    & (pad_max_slope <= max_lander_slope_deg)
+    & (pad_max_hazard <= max_pad_hazard_prob)
+    & (pad_shadow_frac <= max_pad_shadow_frac)
+)
+safety_score = np.where(
+    is_safe,
+    0.45 * slope_term + 0.40 * hazard_term + 0.15 * shadow_term,
+    0.0,
+).astype(np.float32)
+
+# Greedy 2D Non-Maximum Suppression with min_sep_cells suppression radius
+for _ in range(top_k):
+    idx = int(np.argmax(work_score))
+    if float(work_score.flat[idx]) <= 0.0:
+        break
+    r, c = divmod(idx, work_score.shape[1])
+    candidates.append({"center_cell": [int(r), int(c)], "safety_score": round(float(work_score.flat[idx]), 4)})
+    work_score[max(0, r - min_sep_cells):r + min_sep_cells + 1, max(0, c - min_sep_cells):c + min_sep_cells + 1] = 0.0
+\end{lstlisting}
 
 \begin{toybox}[Work It Out By Hand: Scoring Two Candidate $24\text{ m}$ Landing Pads]
   Compare Pad A (gentle sunlit plateau) vs. Pad B (near a shadowed crater rim) under ISRO's three gates ($\theta_{\max} \le 10^\circ$, $p_{\max} \le 0.35$, $f_{\text{sh}} \le 0.05$):

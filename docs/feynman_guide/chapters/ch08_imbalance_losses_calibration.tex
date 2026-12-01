@@ -23,6 +23,20 @@ We pair capped weighted BCE with \textbf{Soft Dice Loss}, which directly optimiz
   \textbf{Weighted BCE} gives crisp, independent pixel-by-pixel gradients so the network learns sharp edges early in training. \textbf{Soft Dice} looks at the whole object globally so tiny $0.3\%$ boulders matter just as much to the loss as huge $6\%$ craters. Together, they converge smoothly and accurately.
 \end{plainbox}
 
+\begin{lstlisting}[language=Python, caption={Train-only capped positive weights and composite Soft Dice + Weighted BCE loss (\texttt{src/models/hazard\_unet.py})}]
+# Compute capped positive class weights strictly from train split (zero val/test leakage)
+pos_frac = np.clip(pos_counts / max(total_px, 1.0), 1e-4, 0.99)
+pos_weights = np.clip((1.0 - pos_frac) / pos_frac, 1.0, float(tcfg["pos_weight_cap"]))
+pos_weight_tensor = torch.tensor(pos_weights, dtype=torch.float32, device=device).view(1, 3, 1, 1)
+
+def _soft_dice_loss(logits: torch.Tensor, targets: torch.Tensor, eps: float = 1e-5) -> torch.Tensor:
+    probs = torch.sigmoid(logits)
+    inter = (probs * targets).sum(dim=(0, 2, 3))
+    denom = probs.sum(dim=(0, 2, 3)) + targets.sum(dim=(0, 2, 3))
+    dice = (2.0 * inter + eps) / (denom + eps)
+    return 1.0 - dice.mean()
+\end{lstlisting}
+
 \section{Physics-Respecting Data Augmentation}
 
 On Earth, computer vision tutorials routinely apply random $90^\circ$ rotations and horizontal flips. On the Moon, \textbf{blindly flipping an image without rotating $\mathbf{u}_{\text{sun}}$ breaks physics!} Flipping a crater left-to-right turns its \emph{Dark $\to$ Bright} polarity into \emph{Bright $\to$ Dark}---teaching your U-Net that craters are boulders!
@@ -32,6 +46,18 @@ Therefore, \texttt{LunarTileDataset} in \texttt{src/models/hazard\_unet.py} appl
   \item Random gain $\alpha \sim \mathcal{U}(0.90, 1.10)$ and bias $\beta \sim \mathcal{U}(-0.03, +0.03)$ (simulating albedo and solar incidence drift across orbits).
   \item Mild additive Gaussian sensor noise $\mathcal{N}(0, 0.01^2)$ (simulating OHRC TDI read noise).
 \end{itemize}
+
+\begin{lstlisting}[language=Python, caption={Illumination-preserving photometric augmentation in \texttt{LunarTileDataset} (\texttt{src/models/hazard\_unet.py})}]
+if self.augment:
+    gain = np.random.uniform(0.90, 1.10)
+    bias = np.random.uniform(-0.03, 0.03)
+    img = np.clip(img * gain + bias, 0.0, 1.0)
+    if np.random.rand() < 0.35:
+        noise = np.random.normal(0.0, 0.01, size=img.shape).astype(np.float32)
+        img = np.clip(img + noise, 0.0, 1.0)
+
+feats = build_optical_solar_features(img, solar)
+\end{lstlisting}
 
 \section{The Hidden Side-Effect of \texttt{pos\_weight}: Threshold Calibration}
 
@@ -70,7 +96,26 @@ We optimize \texttt{CompactHazardUNet} using \textbf{AdamW} (decoupled weight de
 \begin{equation}
   \eta(t) = \eta_{\min} + \frac{1}{2}(\eta_0 - \eta_{\min})\left(1 + \cos\!\frac{\pi t}{T}\right).
 \end{equation}
-Early epochs take bold steps ($\eta_0 = 3\times 10^{-3}$) to capture macro crater shapes; final epochs smoothly decay $\eta(t) \to 0$ so the 64K weights settle gently into a flat, generalizable minimum without oscillating across tiny boulder boundaries.
+Early epochs take bold steps ($\eta_0 = 3\times 10^{-3}$) to capture macro crater shapes; final epochs smoothly decay $\eta(t) \to 0$ so the 64K weights settle gently into a flat, generalizable minimum without oscillating across tiny boulder boundaries. On our strictly pre-April 2024 \texttt{CY5\_LUPEX\_SDR} training split, validation loss reached its optimum $\mathbf{0.45995}$ at Epoch $12/22$.
+
+\begin{lstlisting}[language=Python, caption={AdamW, Cosine Annealing, and val-best checkpointing (\texttt{src/models/hazard\_unet.py})}]
+optimizer = torch.optim.AdamW(
+    model.parameters(), lr=float(tcfg["lr"]), weight_decay=float(tcfg["weight_decay"])
+)
+scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+
+for epoch in range(1, epochs + 1):
+    model.train()
+    for x, y in train_loader:
+        optimizer.zero_grad()
+        logits = model(x.to(device))
+        bce = F.binary_cross_entropy_with_logits(logits, y.to(device), pos_weight=pos_weight_tensor)
+        loss = 0.5 * bce + 0.5 * _soft_dice_loss(logits, y.to(device))
+        loss.backward()
+        optimizer.step()
+    scheduler.step()
+    # Evaluate on held-out val blocks and save checkpoint strictly on lowest va_loss
+\end{lstlisting}
 
 \begin{checkbox}[60-Second Self-Check]
   \begin{enumerate}[leftmargin=1.5em]

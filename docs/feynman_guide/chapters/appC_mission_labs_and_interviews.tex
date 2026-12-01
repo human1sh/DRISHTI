@@ -5,12 +5,12 @@ Reading equations builds intuition; executing real experiments on real spacecraf
 
 \section{Five Hands-On Mission Engineering Labs}
 
-\subsection{Lab 1: Raw PDS4 Binary Forensics on a Real CY4 Mons Mouton Strip}
+\subsection{Lab 1: Raw PDS4 Binary Forensics on a Real Pre-April 2024 OHRC Strip}
 \begin{enumerate}[leftmargin=1.5em]
-  \item Download one \texttt{ch2\_ohr\_ncp\_*.zip} strip over Mons Mouton MM-4 (\texttt{Lat [-85.5, -83.0], Lon [30.0, 36.0]}) into \texttt{data/raw/ohrc/}.
+  \item Download one pre-April 2024 \texttt{ch2\_ohr\_ncp\_*.zip} strip over \textbf{CY5/LUPEX Shackleton Ridge} (or reference Mons Mouton MM-4) into \texttt{data/raw/ohrc/}.
   \item Run \texttt{python3 main.py ingest \&\& python3 main.py audit}.
   \item Verify by hand: multiply \texttt{lines} $\times$ \texttt{samples} from the PDS4 XML and check that it matches the exact byte size of the \texttt{.img} file on disk!
-  \item Compute the strip's cast-shadow multiplier $\tan(i)$ from \texttt{solar\_incidence\_deg} and measure one real boulder shadow in pixels to estimate the boulder's physical height $h = (L_{\text{px}} \times 0.25) / \tan(i)$.
+  \item Compute the strip's cast-shadow multiplier $\tan(i)$ from \texttt{solar\_incidence\_deg} and measure one real boulder shadow in pixels to estimate the boulder's physical height $h = (L_{\text{px}} \times \text{pixel\_scale\_m}) / \tan(i)$.
 \end{enumerate}
 
 \subsection{Lab 2: Frankot--Chellappa SfS vs. ISRO TMC-2 DEM Residual Audit}
@@ -20,11 +20,11 @@ Reading equations builds intuition; executing real experiments on real spacecraf
   \item Compute the RMSE in degrees and visually inspect where SfS outperforms TMC-2 (sharp $<5\text{ m}$ crater rims) vs. where TMC-2 outperforms SfS (inside pitch-black cast shadows and bright ejecta rays).
 \end{enumerate}
 
-\subsection{Lab 3: Grazing-Shadow False-Alarm Ablation (CY4 vs. CY5/LUPEX)}
+\subsection{Lab 3: Grazing-Shadow False-Alarm Ablation \& SFD Audit (\texttt{CY5\_LUPEX\_SDR})}
 \begin{enumerate}[leftmargin=1.5em]
   \item Train \texttt{CompactHazardUNet} with and without the two solar-frame gradient channels $(\nabla I \cdot \mathbf{u}_{\text{sun}}, \nabla I \cdot \mathbf{u}_{\perp})$.
-  \item Compare Crater F1, Boulder F1, and \texttt{mean\_obstacle\_far\_in\_shadow\_zone} on held-out spatial test blocks.
-  \item Verify how val-set threshold calibration (\texttt{calibrate\_class\_thresholds}) shifts precision/recall and reduces ECE.
+  \item Compare Crater F1, 2-Class Obstacle Macro, and \texttt{mean\_obstacle\_far\_in\_shadow\_zone} on held-out spatial test blocks.
+  \item Verify how val-set threshold calibration (\texttt{calibrate\_class\_thresholds}) shifts precision/recall and reduces ECE, then run \texttt{python3 main.py sfd} to check cumulative boulder power-law slope $\alpha$.
 \end{enumerate}
 
 \subsection{Lab 4: Lander $24\text{ m}\times 24\text{ m}$ SLZ \& LUPEX $350\text{ kg}$ Energy Sensitivity}
@@ -62,7 +62,7 @@ Reading equations builds intuition; executing real experiments on real spacecraf
     Spatial autocorrelation across craters, ridges, and ejecta blankets leaks identical terrain features between train and test. Contiguous zero-overlap spatial macro-block splits are mandatory.
 
   \item[Q7. Why use Depthwise-Separable convolutions in a flight-targeted U-Net?]
-    Factoring $3\times 3$ spatial filtering and $1\times 1$ channel mixing cuts parameters and FLOPs by $\sim 7.9\times$, fitting \texttt{CompactHazardUNet} into $64.7\text{K}$ parameters ($185\text{ KB}$ ONNX).
+    Factoring $3\times 3$ spatial filtering and $1\times 1$ channel mixing cuts parameters and FLOPs by $\sim 7.9\times$, fitting \texttt{CompactHazardUNet} into $64.7\text{K}$ parameters ($425.4\text{ KB}$ monolithic ONNX FP32; $217.8\text{ KB}$ dynamic INT8).
 
   \item[Q8. Why does \texttt{pos\_weight} require post-hoc validation threshold calibration?]
     Weighting positive samples by $w$ shifts optimal logits upward by $+\ln(w)$, inflating recall at $\tau=0.50$ while hurting precision. Calibrating $\tau_c$ on held-out \texttt{val} blocks restores optimal F1 without test leakage.
@@ -86,5 +86,5 @@ Reading equations builds intuition; executing real experiments on real spacecraf
     Dynamic quantization adds per-layer float-to-int conversion overhead and lacks fused INT8 depthwise AVX kernels on x86; always profile on target hardware rather than assuming INT8 is faster.
 
   \item[Q15. How do spacecraft computers survive cosmic-ray bit flips during autonomous inference?]
-    Using radiation-hardened silicon (RAD750, LEON-4, rad-tol FPGAs), ECC SRAM, and Triple Modular Redundancy (TMR)---which our $185\text{ KB}$ ONNX binary easily fits inside $<600\text{ KB}$ of on-chip SRAM.
+    Using radiation-hardened silicon (RAD750, LEON-4, rad-tol FPGAs), ECC SRAM, and Triple Modular Redundancy (TMR)---with our $217.8\text{ KB}$ INT8 / $425.4\text{ KB}$ FP32 single-file ONNX graph, three TMR INT8 copies fit in $\sim 653\text{ KB}$ of rad-hard SRAM/BRAM.
 \end{description}

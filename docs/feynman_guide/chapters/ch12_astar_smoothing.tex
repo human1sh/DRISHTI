@@ -52,6 +52,29 @@ where $\lambda \ge 0$ is the \textbf{hazard risk multiplier} ($\lambda = 0$ give
   A* immediately chooses the $7.35$ detour over the $23.2$ crater rim!
 \end{toybox}
 
+\begin{lstlisting}[language=Python, caption={Admissible 8-connected heading-aware A* search loop (\texttt{src/planning/astar.py})}]
+while pq:
+    _, cur_g, r, c, prev_dr, prev_dc = heapq.heappop(pq)
+    if visited[r, c]:
+        continue
+    visited[r, c] = True
+    if r == gr and c == gc:
+        break
+    for dr, dc, step_scale in _NEIGHBORS_8:
+        nr, nc = r + dr, c + dc
+        if nr < 0 or nr >= h or nc < 0 or nc >= w or visited[nr, nc]:
+            continue
+        cell_cost = float(cost_map[nr, nc])
+        if not math.isfinite(cell_cost):
+            continue
+        turn_cost = turn_penalty_m if (risk_multiplier > 0.0 and (prev_dr or prev_dc) and (dr != prev_dr or dc != prev_dc)) else 0.0
+        tentative_g = cur_g + (step_scale * cell_size_m) * (1.0 + risk_multiplier * cell_cost) + turn_cost
+        if tentative_g < g_score[nr, nc]:
+            g_score[nr, nc] = tentative_g
+            came_from[(nr, nc)] = (r, c)
+            heapq.heappush(pq, (tentative_g + math.hypot(gr - nr, gc - nc) * cell_size_m, tentative_g, nr, nc, dr, dc))
+\end{lstlisting}
+
 \section{Collision-Checked Elastic-Band Path Smoothing}
 
 Because 8-connected A* restricts headings to $45^\circ$ increments, raw grid paths exhibit choppy ``staircasing''. In \texttt{smooth\_path\_collision\_free()} (\texttt{src/planning/astar.py}), we treat the waypoints $\{\mathbf{p}_i\}$ as an elastic string pulled gently toward the midpoint of its two neighbors:
@@ -59,6 +82,22 @@ Because 8-connected A* restricts headings to $45^\circ$ increments, raw grid pat
   \mathbf{p}_i^{(t+1)} = \mathbf{p}_i^{(t)} + \alpha \left(\frac{\mathbf{p}_{i-1}^{(t)} + \mathbf{p}_{i+1}^{(t)}}{2} - \mathbf{p}_i^{(t)}\right), \qquad \alpha = 0.25,
 \end{equation}
 Because every iterate is strictly projected onto the free-space complement of $\mathcal{O}_{\text{impass}}$, collision freedom is preserved inductively across all smoothing iterations.
+
+\begin{lstlisting}[language=Python, caption={Collision-checked elastic-band smoothing and connected basin selection (\texttt{src/planning/astar.py})}]
+# Elastic-band relaxation rejecting any update inside impassable cells
+for _ in range(iterations):
+    updated = pts.copy()
+    for i in range(1, len(pts) - 1):
+        cand = pts[i] + alpha * (0.5 * (pts[i - 1] + pts[i + 1]) - pts[i])
+        ri, ci = int(round(cand[0])), int(round(cand[1]))
+        if 0 <= ri < h and 0 <= ci < w and not impassable[ri, ci]:
+            updated[i] = cand
+    pts = updated
+
+# Connected component filtering for landing pad & ~1.8 km science waypoint
+labels, _ = label(np.isfinite(cost), structure=np.ones((3, 3), dtype=int))
+reachable = (labels == int(labels[sr, sc]))
+\end{lstlisting}
 
 \section{Single Failsafe Route, Connected Basin Guarantee, \& Real CY5/LUPEX Results}
 

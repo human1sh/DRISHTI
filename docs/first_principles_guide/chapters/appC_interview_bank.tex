@@ -61,6 +61,6 @@ Twenty rigorous technical problems covering orbital sensor physics, lunar geodes
   \item[P19. Prove that Euclidean A* remains globally optimal with our hazard multiplier $\lambda_{\text{risk}} > 0$ and turn penalty $\tau_{\text{turn}} > 0$.]
     Since $w(u\to v) = \Delta s_{uv}(1 + \lambda_{\text{risk}} C(v)) + \tau_{\text{turn}}\mathbb{I}[\text{turn}] \ge \Delta s_{uv}$, Euclidean $h(u)$ satisfies the triangle inequality $h(u) \le w(u\to v) + h(v)$ (consistency $\implies$ admissibility $\implies$ exact global optimality).
 
-  \item[P20. Why can ONNX Runtime fold BatchNorm into Conv2d with zero error, and how does $185\text{ KB}$ enable TMR on flight CPUs?]
-    Fixed inference statistics make BatchNorm a linear channel scaling that merges algebraically into $(\tilde{\mathbf{w}}_o, \tilde{b}_o)$. At $185\text{ KB}$, three Triple Modular Redundant copies occupy $<560\text{ KB}$, fitting inside on-chip radiation-hardened SRAM on LEON-4 or RAD750 processors.
+  \item[P20. Why can ONNX Runtime fold BatchNorm into Conv2d with zero error, and how does compact ONNX sizing enable TMR on flight CPUs?]
+    Fixed inference statistics make BatchNorm a linear channel scaling that merges algebraically into $(\tilde{\mathbf{w}}_o, \tilde{b}_o)$. At $425.4\text{ KB}$ (FP32) and $217.8\text{ KB}$ (INT8), three Triple Modular Redundant INT8 copies occupy $\sim 653\text{ KB}$, fitting inside radiation-hardened SRAM/BRAM on LEON-4 or RAD750 processors.
 \end{description}

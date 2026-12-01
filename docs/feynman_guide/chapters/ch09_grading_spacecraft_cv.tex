@@ -28,6 +28,32 @@ We define the \textbf{Low-Sun Shadow Zone} $S_{\text{buf}}$ by dilating the true
 \end{equation}
 On held-out real pre-April 2024 \texttt{CY5\_LUPEX\_SDR} spatial test blocks (trained honestly against physical \texttt{TMC-2 + SfS + DoG} multi-cue pseudo-labels rather than hand-drawn polygons), \texttt{src/eval/metrics.py} separates \textbf{2-Class Physical Obstacle Macro (\texttt{crater + boulder})} from \texttt{deep\_shadow} (which scores trivially $1.000$ via raw noise-floor thresholding): for topographic craters (\texttt{TMC-2 + SfS} truth), the lightweight $64{,}707$-param optical estimator boosts \textbf{Crater F1 by $+31.2\%$ relative} ($0.1925 \to 0.2526$), raises Crater Recall $\mathbf{1.9\times}$ ($0.1176 \to 0.2238$), achieves tight \textbf{Macro ECE $= 0.03529$} ($3.5\%$, better calibrated than the baseline's $0.03972$), and holds boulder shadow FAR at $\mathbf{0.00038}$. Furthermore, \texttt{src/physics/sfd.py} fits planetary Size-Frequency power laws $N(>D)\propto D^{-\alpha}$ over physical meters ($6{,}634$ boulders across $1.4492\text{ km}^2$ yield canonical lunar fragmentation slope $\mathbf{\alpha = 2.930, R^2 = 0.9683}$; $506$ craters yield $\alpha = 1.044, R^2 = 0.9904$).
 
+\begin{lstlisting}[language=Python, caption={Validation threshold calibration, 2-class obstacle macro, and Low-Sun Shadow FAR (\texttt{src/eval/metrics.py})}]
+# 1. Held-out val-split threshold calibration (zero test-set leakage)
+def calibrate_class_thresholds(gt_masks, pred_probs, num_classes=3, grid=None):
+    grid = np.linspace(0.25, 0.90, 14) if grid is None else grid
+    best_thrs = []
+    for c in range(num_classes):
+        best_f1, best_t = -1.0, 0.50
+        for t in grid:
+            tp = sum(int(np.sum((gt[c] > 0) & (prob[c] >= float(t)))) for gt, prob in zip(gt_masks, pred_probs))
+            fp = sum(int(np.sum((~(gt[c] > 0)) & (prob[c] >= float(t)))) for gt, prob in zip(gt_masks, pred_probs))
+            fn = sum(int(np.sum((gt[c] > 0) & (~(prob[c] >= float(t))))) for gt, prob in zip(gt_masks, pred_probs))
+            f1 = float(2 * tp / max(2 * tp + fp + fn, 1))
+            if f1 > best_f1:
+                best_f1, best_t = f1, float(t)
+        best_thrs.append(round(best_t, 3))
+    return best_thrs
+
+# 2. Penumbra shadow-zone False Alarm Rate + 2-class obstacle macro inside evaluate_hazard_predictions()
+shadow_zone = binary_dilation(gt_bin[2], iterations=shadow_buffer_px)
+for c in (0, 1):
+    neg_in_shadow = shadow_zone & (~gt_bin[c])
+    shadow_zone_neg_px[c] += int(np.sum(neg_in_shadow))
+    shadow_zone_fp_px[c] += int(np.sum(neg_in_shadow & pred_bin[c]))
+obs_indices = [c for c in range(num_classes) if class_names[c] in ("crater", "boulder")]
+\end{lstlisting}
+
 \section{Probabilistic Calibration: Expected Calibration Error (ECE) \& Brier Score}
 
 Stage 2's A* rover planner does \emph{not} just consume binary 0/1 masks---it integrates continuous predicted probabilities $p_{\text{hazard}} \in [0, 1]$ directly into the traversability cost map! If a neural network is \textbf{overconfident} (predicting $p = 0.95$ when the true obstacle frequency is only $0.40$), A* will make panicked, energy-wasting detours.
@@ -43,6 +69,21 @@ To audit probability trustworthiness, \texttt{compute\_calibration\_metrics()} c
     \text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \Big|\,\text{acc}(B_m) - \text{conf}(B_m)\,\Big|.
   \end{equation}
 \end{enumerate}
+
+\begin{lstlisting}[language=Python, caption={Expected Calibration Error (ECE) and Brier Score computation (\texttt{src/eval/metrics.py})}]
+edges = np.linspace(0.0, 1.0, num_bins + 1)
+for c, name in class_names.items():
+    y_true = np.concatenate([(g[c] > 0).astype(np.float32).ravel() for g in gt_masks])
+    y_prob = np.concatenate([np.clip(p[c], 0.0, 1.0).astype(np.float32).ravel() for p in pred_probs])
+    brier = float(np.mean((y_prob - y_true) ** 2))
+    ece, n = 0.0, max(len(y_true), 1)
+    for b in range(num_bins):
+        lo, hi = edges[b], edges[b + 1]
+        in_bin = (y_prob >= lo) & (y_prob <= hi if b == num_bins - 1 else y_prob < hi)
+        cnt = int(np.sum(in_bin))
+        if cnt > 0:
+            ece += (cnt / n) * abs(float(np.mean(y_true[in_bin])) - float(np.mean(y_prob[in_bin])))
+\end{lstlisting}
 
 \begin{toybox}[Work It Out By Hand: Computing ECE on 10 Pixels]
   Suppose 6 pixels fall in bin $[0.0, 0.2)$ with mean confidence $0.10$ and 0 true hazards ($\text{acc} = 0.00$), and 4 pixels fall in bin $[0.8, 1.0]$ with mean confidence $0.90$ and 3 true hazards ($\text{acc} = 0.75$):

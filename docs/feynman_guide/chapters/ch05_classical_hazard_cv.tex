@@ -79,6 +79,31 @@ Raw thresholded masks contain 1-pixel noise specks and tiny pinholes. Using a $3
   \item \textbf{Connected-Component Area Filtering:} rejects boulder blobs larger than $160\text{ px}$ ($10\text{ m}^2$ at $0.25\text{ m/px}$) so sunlit crater rims are not mislabeled as giant boulders.
 \end{itemize}
 
+\begin{lstlisting}[language=Python, caption={Directional shadow-pair crater detector, DoG boulder dipole, and morphological area filter (\texttt{src/models/solar\_baseline.py})}]
+# Multi-scale concave crater shadow-pair correlation along cast shadow vector
+z_smooth = gaussian_filter(z_img, sigma=2.0)
+dark_cue = np.clip(-z_smooth / 1.8, 0.0, 1.0)
+crater_resp = np.zeros_like(img, dtype=np.float32)
+for s_px in self.cfg["crater_pair_shifts_px"]:
+    s = float(s_px)
+    down_sun_z = shift(z_smooth, shift=(-s * self.sh_vy, -s * self.sh_vx), order=1, mode="nearest")
+    bright_wall = np.clip((down_sun_z - (bright_thr - 0.5)) / 1.8, 0.0, 1.0)
+    pair_floor = np.sqrt(dark_cue * bright_wall)
+    up_sun_z = shift(z_smooth, shift=(s * self.sh_vy, s * self.sh_vx), order=1, mode="nearest")
+    dark_up = np.clip(-up_sun_z / 1.8, 0.0, 1.0)
+    bright_here = np.clip((z_smooth - (bright_thr - 0.5)) / 1.8, 0.0, 1.0)
+    crater_resp = np.maximum(crater_resp, np.maximum(pair_floor, 0.85 * np.sqrt(dark_up * bright_here)))
+
+# Convex boulder Difference-of-Gaussians + opposite polarity cast shadow
+dog = gaussian_filter(img, sigma=1.0) - gaussian_filter(img, sigma=2.5)
+dog_z = (dog - float(np.mean(dog))) / (float(np.std(dog)) + 1e-6)
+down_sun_dog = shift(dog_z, shift=(-b_shift * self.sh_vy, -b_shift * self.sh_vx), order=1, mode="nearest")
+b_bright = np.clip((dog_z - (float(self.cfg["boulder_zscore_threshold"]) - 1.0)) / 2.2, 0.0, 1.0)
+b_dark = np.clip(-down_sun_dog / 1.8, 0.0, 1.0)
+boulder_resp = np.sqrt(b_bright * b_dark) * (1.0 - sh_bin.astype(np.float32))
+boulder_bin = _filter_area(boulder_resp >= 0.45, min_area=3, max_area=int(self.cfg["boulder_max_area_px"]))
+\end{lstlisting}
+
 \begin{toybox}[Work It Out By Hand: 1D Crater vs. Boulder Polarity Score]
   Suppose sunlight comes from the left ($\mathbf{u}_{\text{sh}} = +1$ along $x$). Compare two 1D standardized profiles $z[x]$ with shift $s = 2$:
   \begin{itemize}[leftmargin=1.5em]

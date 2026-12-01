@@ -1,4 +1,4 @@
-.PHONY: pradan-guide ingest audit prepare baseline train evaluate plan onnx test all clean
+.PHONY: pradan-guide ingest audit prepare sfd baseline train evaluate plan plan-replan onnx figures test all clean
 
 PYTHON ?= python3
 
@@ -14,6 +14,9 @@ audit:
 prepare:
 	$(PYTHON) main.py prepare
 
+sfd:
+	$(PYTHON) main.py sfd
+
 baseline:
 	$(PYTHON) main.py baseline
 
@@ -26,13 +29,19 @@ evaluate:
 plan:
 	$(PYTHON) main.py plan
 
+plan-replan:
+	$(PYTHON) main.py plan-replan
+
 onnx:
 	$(PYTHON) main.py onnx
+
+figures:
+	$(PYTHON) main.py figures
 
 test:
 	$(PYTHON) -m pytest -v
 
-all: ingest audit prepare baseline train evaluate plan onnx test
+all: ingest audit prepare sfd baseline train evaluate plan onnx figures test
 
 clean:
 	rm -rf data/processed outputs/reports outputs/figures outputs/models .pytest_cache

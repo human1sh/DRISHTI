@@ -3,7 +3,7 @@
 
 A desktop ResNet-50 or Vision Transformer has $25$--$86$ million parameters and consumes $100$--$300\text{ W}$ on a GPU. A lunar rover like ISRO's Pragyan runs on a $\sim 50\text{ W}$ total solar budget (motors, heaters, radio, and flight computer combined!). To put AI on a spacecraft, we need a neural architecture that is \textbf{physically informed}, \textbf{spatial}, and \textbf{featherweight}.
 
-\texttt{DRISHTI}'s \texttt{CompactHazardUNet} achieves strong lunar hazard segmentation in just \textbf{64,707 parameters} ($\sim 185\text{ KB}$ in ONNX!). Let's build it from scratch.
+\texttt{DRISHTI}'s \texttt{CompactHazardUNet} provides lightweight onboard optical hazard estimation in just \textbf{64,707 parameters} ($425.4\text{ KB}$ single-file ONNX FP32 / $217.8\text{ KB}$ INT8). Let's build it from scratch.
 
 \section{2D Convolutions: Learned Local Physics Filters}
 
@@ -34,6 +34,23 @@ Standard convolution tries to do two jobs at once: (1) find spatial shapes (edge
     \frac{N_{\text{dwsep}}}{N_{\text{std}}} = \frac{1}{C_{\text{out}}} + \frac{1}{K^2} = \frac{1}{64} + \frac{1}{9} \approx 0.127 \implies \mathbf{7.9\times\text{ fewer parameters and FLOPs!}}
   \]
 \end{toybox}
+
+\begin{lstlisting}[language=Python, caption={Depthwise-separable convolution block (\texttt{src/models/hazard\_unet.py})}]
+class DepthwiseSeparableConv(nn.Module):
+    def __init__(self, in_ch: int, out_ch: int) -> None:
+        super().__init__()
+        self.block = nn.Sequential(
+            nn.Conv2d(in_ch, in_ch, kernel_size=3, padding=1, groups=in_ch, bias=False),
+            nn.BatchNorm2d(in_ch),
+            nn.SiLU(inplace=True),
+            nn.Conv2d(in_ch, out_ch, kernel_size=1, bias=False),
+            nn.BatchNorm2d(out_ch),
+            nn.SiLU(inplace=True),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.block(x)
+\end{lstlisting}
 
 \section{Why a U-Net? Multi-Scale Context + Pixel-Sharp Boundaries}
 
@@ -78,6 +95,22 @@ Detecting a $0.5\text{ m}$ boulder requires razor-sharp $2\text{ px}$ spatial de
   Downsampling $8\times$ lets the bottleneck ``see'' an entire $40\text{ m}$ crater at once, but blurs out the exact pixel coordinates of a $2$-pixel boulder. \textbf{Skip connections} wire the sharp, unblurred early feature maps straight across to the decoder, letting the network combine \emph{``what is this?''} (bottleneck) with \emph{``where is its exact edge?''} (encoder).
 \end{plainbox}
 
+\begin{lstlisting}[language=Python, caption={Encoder--decoder skip concatenation and bilinear upsampling in \texttt{CompactHazardUNet} (\texttt{src/models/hazard\_unet.py})}]
+def forward(self, x: torch.Tensor) -> torch.Tensor:
+    e1 = self.enc1(x)
+    e2 = self.enc2(e1)
+    e3 = self.enc3(e2)
+    b = self.bottleneck(e3)
+
+    u3 = F.interpolate(b, size=e3.shape[-2:], mode="bilinear", align_corners=False)
+    d3 = self.dec3(torch.cat([u3, e3], dim=1))
+    u2 = F.interpolate(d3, size=e2.shape[-2:], mode="bilinear", align_corners=False)
+    d2 = self.dec2(torch.cat([u2, e2], dim=1))
+    u1 = F.interpolate(d2, size=e1.shape[-2:], mode="bilinear", align_corners=False)
+    d1 = self.dec1(torch.cat([u1, e1], dim=1))
+    return self.head(d1)
+\end{lstlisting}
+
 \section{Physics-Informed Inputs: Solar-Frame Directional Gradients}
 
 Instead of feeding a bare 1-channel grayscale image $I(x,y)$ and forcing a tiny 64K-param network to guess which way the Sun is shining on every orbit, \texttt{build\_optical\_solar\_features()} in \texttt{src/models/hazard\_unet.py} constructs a 3-channel physics tensor purely from the optical image + PDS4 solar azimuth $\mathbf{u}_{\text{sun}} = (s_x, s_y)$:
@@ -93,6 +126,16 @@ Rotating spatial gradients into the Sun's coordinate frame makes crater/boulder 
 \begin{astrobox}[Your Astronomy Twin: Rotating Galaxy Frames to the Major Axis]
   In \texttt{AUTO-GASP}, aligning a galaxy image to its position angle (PA) reduces a 2D arbitrary-angle fitting problem to canonical major/minor axes. Rotating OHRC gradients onto $(\mathbf{u}_{\text{sun}}, \mathbf{u}_{\perp})$ does the exact same symmetry reduction for lunar illumination!
 \end{astrobox}
+
+\begin{lstlisting}[language=Python, caption={Zero-leakage solar-frame directional gradient tensor (\texttt{src/models/hazard\_unet.py})}]
+def build_optical_solar_features(image: np.ndarray, solar: dict[str, Any]) -> np.ndarray:
+    img = image.astype(np.float32)
+    gy, gx = np.gradient(img)
+    sx, sy = solar["sun_vector_xy"]
+    g_sun = np.clip((gx * sx + gy * sy) * 4.0, -1.0, 1.0)
+    g_perp = np.clip((gx * (-sy) + gy * sx) * 4.0, -1.0, 1.0)
+    return np.stack([img, g_sun, g_perp], axis=0).astype(np.float32)
+\end{lstlisting}
 
 \section{Exact Parameter Budget \& Receptive Field of \texttt{CompactHazardUNet}}
 

@@ -45,6 +45,32 @@ By Parseval's theorem, differentiation in space becomes multiplication by $j\ome
 \end{equation}
 Taking the inverse 2D FFT gives $z(x, y) = \operatorname{Re}\!\big(\mathcal{F}^{-1}\{\hat{Z}\}\big)$ in milliseconds!
 
+\begin{lstlisting}[language=Python, caption={Lommel--Seeliger linearized SfS slope estimation with sunlit-$I_0$ filtering and Frankot--Chellappa FFT integration (\texttt{src/physics/photometry.py})}]
+def frankot_chellappa_integrate(p_grad, q_grad, pixel_scale_m=0.25, eps=1e-8):
+    h, w = p_grad.shape
+    pad = min(16, h // 4, w // 4)
+    p_pad = np.pad(p_grad.astype(np.float64), ((pad, pad), (pad, pad)), mode="reflect") if pad > 0 else p_grad.astype(np.float64)
+    q_pad = np.pad(q_grad.astype(np.float64), ((pad, pad), (pad, pad)), mode="reflect") if pad > 0 else q_grad.astype(np.float64)
+    hp, wp = p_pad.shape
+    wx = 2.0 * np.pi * np.fft.fftfreq(wp, d=pixel_scale_m)
+    wy = 2.0 * np.pi * np.fft.fftfreq(hp, d=pixel_scale_m)
+    WX, WY = np.meshgrid(wx, wy)
+    Z_fft = (-1j * WX * np.fft.fft2(p_pad) - 1j * WY * np.fft.fft2(q_pad)) / (WX**2 + WY**2 + eps)
+    Z_fft[0, 0] = 0.0
+    z_pad = np.real(np.fft.ifft2(Z_fft))
+    z = z_pad[pad : pad + h, pad : pad + w] if pad > 0 else z_pad
+    return (z - float(np.mean(z))).astype(np.float32)
+
+# Inside reconstruct_sfs_dem_and_slope():
+sunlit = valid & (smooth > sunlit_shadow_dn)
+i0 = float(np.median(smooth[sunlit])) if sunlit.any() else float(np.median(smooth[valid]))
+rel = np.where(valid, (smooth - i0) / max(i0, 0.05), 0.0)
+ls_sens = (mu / (mu0 + mu)) * math.tan(math.radians(min(85.0, inc_deg)))
+sun_tilt = np.clip(rel / max(ls_sens, 0.35), -math.tan(math.radians(max_slope_deg)), math.tan(math.radians(max_slope_deg)))
+sx, sy = solar["sun_vector_xy"]
+z_dem = frankot_chellappa_integrate((-sun_tilt * sx).astype(np.float32), (-sun_tilt * sy).astype(np.float32), pixel_scale_m=scale_m)
+\end{lstlisting}
+
 \begin{figure}[H]
   \centering
   \begin{tikzpicture}[

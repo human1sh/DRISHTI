@@ -48,6 +48,27 @@ where $\Delta\lambda = \lambda_s - \lambda_1$. In a North-up image where $+x$ is
   \mathbf{u}_{\text{sun}} = (\sin\psi,\; -\cos\psi), \qquad \mathbf{u}_{\text{sh}} = -\mathbf{u}_{\text{sun}} = (-\sin\psi,\; \cos\psi).
 \end{equation}
 
+\begin{lstlisting}[language=Python, caption={Spherical sub-solar azimuth and image-plane sun/shadow vectors (\texttt{src/data/ingest.py})}]
+def compute_solar_azimuth_from_subsolar(
+    site_lat_deg: float, site_lon_deg: float,
+    sub_solar_lat_deg: float, sub_solar_lon_deg: float,
+) -> float:
+    phi1 = math.radians(site_lat_deg)
+    phi2 = math.radians(sub_solar_lat_deg)
+    dlam = math.radians(sub_solar_lon_deg - site_lon_deg)
+    y = math.sin(dlam) * math.cos(phi2)
+    x = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(dlam)
+    return float(math.degrees(math.atan2(y, x)) % 360.0)
+
+def solar_azimuth_to_image_vectors(azimuth_cw_from_north_deg: float, north_up: bool = True):
+    rad = math.radians(azimuth_cw_from_north_deg)
+    dx_sun = math.sin(rad)
+    dy_sun = -math.cos(rad) if north_up else math.cos(rad)
+    norm = math.hypot(dx_sun, dy_sun) or 1.0
+    sun_vec = (round(dx_sun / norm, 6), round(dy_sun / norm, 6))
+    return sun_vec, (round(-sun_vec[0], 6), round(-sun_vec[1], 6))
+\end{lstlisting}
+
 \section{Why the Moon Is NOT Lambertian: The Lommel--Seeliger Law}
 
 In introductory optics, a matte surface obeys \textbf{Lambert's Law}: brightness $I \propto \cos i$, independent of viewing angle $e$. If the Moon were Lambertian, a Full Moon would look bright in the center and dark around the limbs---just like a ping-pong ball! Yet when you look up at a Full Moon, it looks almost \emph{uniformly flat and bright} right out to the edge!
@@ -76,6 +97,27 @@ In introductory optics, a matte surface obeys \textbf{Lambert's Law}: brightness
 \begin{pitfallbox}[Watch Out! Noise Amplification at Extreme Grazing Angles]
   At $i = 88^\circ$, $\cos 88^\circ = 0.035$, giving $G > 13\times$. Blindly multiplying by $13\times$ explodes CCD read noise into fake bright boulders! That is why \texttt{normalize\_lommel\_seeliger()} softly caps the photometric gain at $4.0\times$.
 \end{pitfallbox}
+
+\begin{lstlisting}[language=Python, caption={Lommel--Seeliger photometric normalization (\texttt{src/physics/photometry.py}) and sunlit-albedo audit (\texttt{src/data/audit.py})}]
+# src/physics/photometry.py
+def lommel_seeliger_factor(incidence_deg: float, emission_deg: float = 0.0) -> float:
+    mu0 = max(1e-4, math.cos(math.radians(min(89.5, max(0.0, incidence_deg)))))
+    mu = max(1e-4, math.cos(math.radians(min(89.5, max(0.0, emission_deg)))))
+    return float(mu0 / (mu0 + mu))
+
+def normalize_lommel_seeliger(
+    image: np.ndarray, incidence_deg: float, emission_deg: float = 0.0,
+    ref_incidence_deg: float = 30.0, ref_emission_deg: float = 0.0,
+) -> np.ndarray:
+    r_obs = lommel_seeliger_factor(incidence_deg, emission_deg)
+    r_ref = lommel_seeliger_factor(ref_incidence_deg, ref_emission_deg)
+    gain = min(r_ref / max(r_obs, 1e-4), 4.0)  # Soft-cap 4x gain at grazing angles
+    return np.clip(image.astype(np.float32) * gain, 0.0, 1.0)
+
+# src/data/audit.py -> audit_ohrc_catalog() sunlit-only median check
+sunlit_mask = valid & (sample > shadow_thresh)
+ls_sunlit_albedo_p50 = float(np.median(sample_ls[sunlit_mask])) if sunlit_mask.any() else 0.0
+\end{lstlisting}
 
 \section{Beyond Lommel--Seeliger: Hapke Reflectance \& Opposition Surge}
 
