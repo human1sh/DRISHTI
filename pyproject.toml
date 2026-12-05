@@ -29,6 +29,29 @@ keywords = [
     "onnx",
     "pds4",
 ]
+dependencies = [
+    "torch",
+    "numpy",
+    "scipy",
+    "scikit-image",
+    "rasterio",
+    "pyyaml",
+    "requests",
+    "matplotlib",
+    "Pillow",
+    "onnx",
+    "onnxscript",
+    "onnxruntime",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -38,3 +61,6 @@ addopts = "-v"
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

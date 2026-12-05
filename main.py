@@ -19,7 +19,11 @@ from src.eval.metrics import calibrate_class_thresholds, evaluate_hazard_predict
 from src.models.hazard_unet import load_trained_unet, predict_tile_unet, train_hazard_unet
 from src.models.solar_baseline import SolarGeometryBaseline
 from src.physics.sfd import compute_manifest_sfd
-from src.planning.astar import compare_shortest_vs_safe_routes, select_connected_landing_pad, smooth_path_collision_free
+from src.planning.astar import (
+    compare_shortest_vs_safe_routes,
+    select_connected_landing_pad,
+    smooth_path_collision_free,
+)
 from src.planning.landing_site import evaluate_safe_landing_zones
 from src.planning.traversability import build_streaming_strip_traversability
 from src.viz.diagnostics import generate_all_figures

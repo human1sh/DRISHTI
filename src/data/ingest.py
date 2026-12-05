@@ -26,7 +26,6 @@ from typing import Any
 import numpy as np
 import rasterio
 from rasterio.enums import Resampling
-from scipy.ndimage import gaussian_filter
 
 from src.config import resolve_path
 
@@ -377,6 +376,7 @@ def compute_sensor_sun_vectors(
         return solar_azimuth_to_image_vectors(azimuth_cw_from_north_deg, north_up=True)
 
     import csv
+
     from src.data.georef import latlon_to_south_polar_stereo
 
     pts: dict[tuple[int, int], tuple[float, float]] = {}
@@ -432,8 +432,10 @@ class SensorCoRegisteredDEM:
         tmc2_paths: list[str | Path],
     ) -> None:
         import csv
-        from scipy.interpolate import RegularGridInterpolator
+
         from rasterio.windows import from_bounds
+        from scipy.interpolate import RegularGridInterpolator
+
         from src.data.georef import latlon_to_south_polar_stereo
 
         pts: list[tuple[int, int, float, float]] = []
