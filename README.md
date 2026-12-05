@@ -19,6 +19,20 @@
 
 ---
 
+## Research Summary
+
+| | |
+|---|---|
+| **Question** | Can lunar-surface reflectance physics (Lommel–Seeliger Shape-from-Shading) plus a compact neural hazard estimator give reliable, slope-constrained rover routing from ISRO Chandrayaan-2 OHRC strips, where grazing sunlight makes ordinary vision models mistake shadows for craters? |
+| **Approach** | PDS4 ingestion and polar-stereographic georeferencing; photometric slope estimation; a 64.7K-parameter solar-frame U-Net for hazards; connected-basin A* routing with a hard >15° slope wall; single-file ONNX export. |
+| **Baselines & validation** | Classical directional shadow-pair baseline; 202/66/66 split; strips restricted to acquisitions before 2024-04-01 (4 CY5 LUPEX strips). |
+| **Headline result** | Crater F1 0.2526 vs 0.1925 for the baseline (+31.2% relative, 1.9× crater recall). Routes: 46.0–67.7% less hazard exposure, max slope 1.52°–4.06°. ONNX FP32 at 32.22 ms (31 FPS, 425 KB), 2.82× faster than PyTorch. |
+| **Limitations** | Labels are multi-cue pseudo-labels, not ground truth, so metrics measure agreement with those cues. Absolute crater F1 is modest. The 2-class obstacle macro does not beat the baseline (0.4301 vs 0.4325). Only 4 strips from one region; routes are evaluated on cached grids, not in a rover simulator. INT8 is slower than FP32 on non-VNNI CPUs. |
+| **Open questions** | Validation against independently labelled hazards or lander imagery; other regions and sun geometries; calibration of the hazard probabilities; closed-loop testing in a rover simulator. |
+| **Reproduce** | `make demo` (no PRADAN download required), or `pip install -r requirements.txt && pytest -v` |
+
+---
+
 ## Full-Archive Coverage & Priority ISRO Rover Target Sites
 
 `DRISHTI` streams full-size OHRC strips (`12,000 × ~80,000+ px`, ~1 GB/strip) via zero-copy `np.memmap` windowing across **every** Chandrayaan-2 OHRC PDS4 strip dropped into `data/raw/ohrc/`, automatically prioritizing India's upcoming and historic lunar rover landing sites:
