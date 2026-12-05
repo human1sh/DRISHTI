@@ -10,3 +10,4 @@ torch>=2.1
 onnx>=1.15
 onnxruntime>=1.17
 pytest>=8.0
+onnxscript
