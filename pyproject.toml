@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "drishti"
-version = "1.0.0"
+version = "1.1.0"
 description = "100% Indian Lunar Data: ISRO Chandrayaan-2 OHRC Physics-Grounded Hazard Estimation, CSFD/SFD Diagnostics & Safe Rover Autonomy (Pre-April 2024 CY5/LUPEX Corpus)"
 readme = "README.md"
 license = { text = "MIT" }
