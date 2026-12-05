@@ -50,6 +50,11 @@ dev = [
     "ruff",
 ]
 
+[project.urls]
+Homepage = "https://github.com/human1sh/DRISHTI"
+Repository = "https://github.com/human1sh/DRISHTI"
+Issues = "https://github.com/human1sh/DRISHTI/issues"
+
 [tool.setuptools.packages.find]
 include = ["src*"]
 
