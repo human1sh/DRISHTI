@@ -1,6 +1,16 @@
 # DRISHTI
 
 [![DRISHTI CI](https://github.com/human1sh/DRISHTI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/human1sh/DRISHTI/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+[![Data: ISRO CY2 OHRC](https://img.shields.io/badge/Data-ISRO%20Chandrayaan--2%20OHRC-FF6F00?style=flat)](https://pradan.issdc.gov.in/)
+[![Standard: PDS4](https://img.shields.io/badge/Standard-NASA%2FISRO%20PDS4-0B3D91?style=flat)](https://pds.nasa.gov/)
+[![Edge: 425 KB ONNX | 31 FPS](https://img.shields.io/badge/Edge-425%20KB%20ONNX%20%7C%2031%20FPS-005CED?logo=onnx&logoColor=white)](assets/06_onnx_latency_and_drift.png)
+[![Physics: Lommel-Seeliger + SfS](https://img.shields.io/badge/Physics-Lommel--Seeliger%20%2B%20SfS-6A1B9A?style=flat)](src/physics/photometry.py)
+[![GIS: GeoJSON Ready](https://img.shields.io/badge/GIS-GeoJSON%20Ready-2E7D32?style=flat)](src/data/georef.py)
 
 **100% Indian Lunar Data Pipeline — ISRO Chandrayaan-2 OHRC (`0.25 m/px`) Physics-Grounded Hazard Estimation & Safe Rover Planning**  
 *(IIT Indore Research Tenure `<= 2024` | Motivated by ISRO BAH 2024: Chandrayaan-4 Mons Mouton `MM-4` & Chandrayaan-5 / LUPEX `Shackleton–de Gerlache Ridge`)*
