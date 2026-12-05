@@ -1,6 +1,10 @@
-.PHONY: pradan-guide ingest audit prepare sfd baseline train evaluate plan plan-replan onnx figures test all clean
+.PHONY: pradan-guide ingest audit prepare sfd baseline train evaluate plan plan-replan onnx figures test demo all clean
 
 PYTHON ?= python3
+
+demo:
+	@echo "Running DRISHTI zero-download end-to-end verification (physics -> U-Net -> A* -> ONNX)..."
+	$(PYTHON) -m pytest -v tests/test_physics_and_mission.py tests/test_model_and_onnx.py tests/test_planning.py
 
 pradan-guide:
 	$(PYTHON) main.py pradan-guide
