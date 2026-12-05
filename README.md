@@ -1,5 +1,7 @@
 # DRISHTI
 
+[![DRISHTI CI](https://github.com/human1sh/DRISHTI/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/human1sh/DRISHTI/actions/workflows/ci.yml)
+
 **100% Indian Lunar Data Pipeline — ISRO Chandrayaan-2 OHRC (`0.25 m/px`) Physics-Grounded Hazard Estimation & Safe Rover Planning**  
 *(IIT Indore Research Tenure `<= 2024` | Motivated by ISRO BAH 2024: Chandrayaan-4 Mons Mouton `MM-4` & Chandrayaan-5 / LUPEX `Shackleton–de Gerlache Ridge`)*
 
@@ -20,7 +22,19 @@
 
 ---
 
+## Visual Highlights
+
+### Hazard Detection: Classical Solar Baseline vs. Compact U-Net
+![Baseline vs. U-Net Qualitative Comparison](assets/03_baseline_vs_unet_qualitative.png)
+
+### Traversability Cost Map & A* Safe Rover Routing
+![Traversability and A* Route](assets/05_traversability_and_astar_route.png)
+
+### Flight-Edge ONNX Latency & Quantization Drift
+![ONNX Latency and Drift](assets/06_onnx_latency_and_drift.png)
 ## Downloading Official Indian Lunar Data (ISRO ISSDC PRADAN)
+
+---
 
 Official Chandrayaan-2 OHRC PDS4 archives require a free ISSDC user login at **[chmapbrowse.issdc.gov.in](https://chmapbrowse.issdc.gov.in/)** (or `pradan.issdc.gov.in`):
 
@@ -64,3 +78,7 @@ python3 main.py sfd            # Compute Crater CSFD & Boulder SFD power-law exp
 python3 main.py plan --replan  # Fast SLZ + connected A* + GeoJSON re-solve over cached .npy grids
 pytest -v                      # Verify 18 unit, photometry/SFD, date-cutoff, georef, A*, and ONNX tests
 ```
+### Quick Verification (No PRADAN Download Required)
+Run the end-to-end physics, U-Net, A* planning, and ONNX parity checks locally:
+```bash
+make demo
